@@ -1,0 +1,66 @@
+# Prometheus scrape configuration for the SLICKO local stack (monitoring profile).
+# Every service exposes Spring Boot Actuator metrics on /actuator/prometheus.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: slicko-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8080"]
+
+  - job_name: slicko-auth
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["auth-service:8081"]
+
+  - job_name: slicko-user
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["user-service:8082"]
+
+  - job_name: slicko-seller
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["seller-service:8083"]
+
+  - job_name: slicko-catalog
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["catalog-service:8084"]
+
+  - job_name: slicko-inventory
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["inventory-service:8085"]
+
+  - job_name: slicko-cart
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["cart-service:8086"]
+
+  - job_name: slicko-order
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["order-service:8087"]
+
+  - job_name: slicko-payment
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payment-service:8088"]
+
+  - job_name: slicko-commission
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["commission-service:8089"]
+
+  - job_name: slicko-shipping
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["shipping-service:8090"]
+
+  - job_name: slicko-notification
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-service:8091"]

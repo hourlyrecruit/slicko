@@ -1,0 +1,163 @@
+server:
+  port: ${SERVER_PORT:8080}
+  max-http-request-header-size: 16KB
+spring:
+  application:
+    name: slicko-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  codec:
+    max-in-memory-size: 1MB
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Static routes: no service registry (docs/slicko/01-ARCHITECTURE/api-gateway.md, PD-34).
+          # Every upstream is configuration, overridable per environment.
+          default-filters:
+            - name: Retry                        # retry GET only
+              args:
+                retries: 2
+                methods: GET
+                backoff:
+                  firstBackoff: 100ms
+                  maxBackoff: 1s
+                  factor: 2
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 2
+                redis-rate-limiter.burstCapacity: 120
+                redis-rate-limiter.requestedTokens: 1
+          routes:
+            - id: auth
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              order: 0
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/admin/users/**,/api/v1/admin/roles/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: auth-cb, fallbackUri: "forward:/fallback" }
+
+            # Declared before the user route: /api/v1/users/me/notification-preferences is Notification's.
+            - id: notification
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8091}
+              order: 1
+              predicates:
+                - Path=/api/v1/users/me/notification-preferences,/api/v1/admin/notification-templates/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: notification-cb, fallbackUri: "forward:/fallback" }
+
+            # Declared before order: customer tracking lives under /api/v1/orders/{id}/tracking but belongs to Shipping.
+            - id: shipping
+              uri: ${SHIPPING_SERVICE_URL:http://localhost:8090}
+              order: 2
+              predicates:
+                - Path=/api/v1/orders/*/tracking,/api/v1/shipments/**,/api/v1/seller/shipments/**,/api/v1/admin/shipments/**,/api/v1/serviceability/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: shipping-cb, fallbackUri: "forward:/fallback" }
+
+            - id: seller
+              uri: ${SELLER_SERVICE_URL:http://localhost:8083}
+              order: 3
+              predicates:
+                - Path=/api/v1/sellers/**,/api/v1/seller-applications/**,/api/v1/admin/sellers/**,/api/v1/admin/seller-applications/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: seller-cb, fallbackUri: "forward:/fallback" }
+
+            - id: catalog
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8084}
+              order: 4
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/brands/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: catalog-cb, fallbackUri: "forward:/fallback" }
+
+            - id: inventory
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8085}
+              order: 5
+              predicates:
+                - Path=/api/v1/seller/inventory/**,/api/v1/admin/inventory/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: inventory-cb, fallbackUri: "forward:/fallback" }
+
+            - id: cart
+              uri: ${CART_SERVICE_URL:http://localhost:8086}
+              order: 6
+              predicates:
+                - Path=/api/v1/cart/**,/api/v1/wishlist/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: cart-cb, fallbackUri: "forward:/fallback" }
+
+            - id: order
+              uri: ${ORDER_SERVICE_URL:http://localhost:8087}
+              order: 7
+              predicates:
+                - Path=/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller-orders/**,/api/v1/admin/orders/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: order-cb, fallbackUri: "forward:/fallback" }
+
+            - id: payment
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8088}
+              order: 8
+              predicates:
+                - Path=/api/v1/payments/**,/api/v1/webhooks/razorpay,/api/v1/admin/refunds/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: payment-cb, fallbackUri: "forward:/fallback" }
+
+            - id: commission
+              uri: ${COMMISSION_SERVICE_URL:http://localhost:8089}
+              order: 9
+              predicates:
+                - Path=/api/v1/seller/earnings/**,/api/v1/seller/settlements/**,/api/v1/admin/commission-rules/**,/api/v1/admin/commissions/**,/api/v1/admin/settlements/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: commission-cb, fallbackUri: "forward:/fallback" }
+
+            - id: user
+              uri: ${USER_SERVICE_URL:http://localhost:8082}
+              order: 10
+              predicates:
+                - Path=/api/v1/users/**,/api/v1/admin/customers/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: user-cb, fallbackUri: "forward:/fallback" }
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  structured:
+    format:
+      console: logstash

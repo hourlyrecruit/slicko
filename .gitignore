@@ -1,0 +1,11 @@
+target/
+*.class
+*.log
+.env
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.freebuff/
