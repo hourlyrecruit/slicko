@@ -179,4 +179,4 @@ Consumes business events, resolves recipients from event payloads, selects a tem
 | AI assistant / recommendations | `Not in MVP Scope` | Excluded by SRC-A §2.2 |
 | Payout service | `Not in MVP Scope` | Settlement is admin-managed; no payout integration |
 | Media service | `Not in MVP Scope` | Object storage used directly by Catalog and Seller |
-| Config server / service registry | `Pending Decision` PD-34 | Local defaults; topology is a later phase |
+| Config server / service registry | `Confirmed` | Netflix Eureka (`slicko-eureka`); Gateway uses `lb://SERVICE-ID` |

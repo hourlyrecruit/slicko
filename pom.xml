@@ -20,10 +20,10 @@
   <name>SLICKO Platform</name>
   <description>Multi-vendor B2C marketplace: 11 business microservices, API Gateway and shared technical module</description>
 
-  <!-- Exactly 11 business microservices + the API Gateway (infrastructure) + slicko-common (technical only).
-       No service registry: docs/slicko/01-ARCHITECTURE/api-gateway.md - static routes and direct URLs (PD-34). -->
+  <!-- 11 business microservices + API Gateway (infrastructure) + Netflix Eureka Server (infrastructure) + slicko-common (technical only). -->
   <modules>
     <module>slicko-common</module>
+    <module>slicko-eureka</module>
     <module>slicko-gateway</module>
     <module>slicko-auth</module>
     <module>slicko-user</module>
@@ -39,8 +39,8 @@
   </modules>
 
   <properties>
-    <!-- Java 21 LTS: the version installed on the build host and the Docker base image (PD-12). -->
-    <java.version>21</java.version>
+    <!-- Java 25 LTS: the version installed on the build host and the Docker base image (PD-12). -->
+    <java.version>25</java.version>
     <spring-cloud.version>2025.1.4</spring-cloud.version>
     <springdoc.version>3.0.0</springdoc.version>
   </properties>
@@ -51,6 +51,13 @@
         <groupId>org.springframework.cloud</groupId>
         <artifactId>spring-cloud-dependencies</artifactId>
         <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-netflix-dependencies</artifactId>
+        <version>5.0.3</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

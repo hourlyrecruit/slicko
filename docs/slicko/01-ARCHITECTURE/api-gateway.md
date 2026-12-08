@@ -226,7 +226,7 @@ slicko:
     auth-per-minute: 10
 ```
 
-Service URLs are configuration. No service discovery is assumed (PD-34).
+Service discovery uses Netflix Eureka (`slicko-eureka`). Gateway routes use `lb://SERVICE-ID` (confirmed; supersedes PD-34).
 
 ## 11. Observability
 

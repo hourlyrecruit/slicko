@@ -21,11 +21,15 @@ x-service-env: &svc-env
   KAFKA_BOOTSTRAP: kafka:29092
   REDIS_HOST: redis
   JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+  EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+  EUREKA_PREFER_IP: "true"
   SWAGGER_ENABLED: "true"
+  JAVA_TOOL_OPTIONS: --sun-misc-unsafe-memory-access=allow
 
 x-service-deps: &svc-deps
   postgres: { condition: service_healthy }
   kafka: { condition: service_healthy }
+  eureka-server: { condition: service_healthy }
 
 services:
   # ---------------------------------------------------------------- infrastructure
@@ -48,6 +52,21 @@ services:
   redis:
     image: redis:7
     ports: ["6379:6379"]
+    networks: [slicko]
+
+  eureka-server:
+    build: { context: ., dockerfile: slicko-eureka/Dockerfile }
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_HOSTNAME: eureka-server
+      EUREKA_PREFER_IP: "false"
+      JAVA_TOOL_OPTIONS: --sun-misc-unsafe-memory-access=allow
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8761 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks: [slicko]
 
   kafka:
@@ -110,19 +129,11 @@ services:
     environment:
       REDIS_HOST: redis
       JWKS_URI: http://auth-service:8081/.well-known/jwks.json
-      AUTH_SERVICE_URL: http://auth-service:8081
-      USER_SERVICE_URL: http://user-service:8082
-      SELLER_SERVICE_URL: http://seller-service:8083
-      CATALOG_SERVICE_URL: http://catalog-service:8084
-      INVENTORY_SERVICE_URL: http://inventory-service:8085
-      CART_SERVICE_URL: http://cart-service:8086
-      ORDER_SERVICE_URL: http://order-service:8087
-      PAYMENT_SERVICE_URL: http://payment-service:8088
-      COMMISSION_SERVICE_URL: http://commission-service:8089
-      SHIPPING_SERVICE_URL: http://shipping-service:8090
-      NOTIFICATION_SERVICE_URL: http://notification-service:8091
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
     depends_on:
       redis: { condition: service_started }
+      eureka-server: { condition: service_healthy }
     networks: [slicko]
 
   # ---------------------------------------------------------------- business services

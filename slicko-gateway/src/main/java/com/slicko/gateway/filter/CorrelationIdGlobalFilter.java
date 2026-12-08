@@ -1,31 +1,41 @@
 package com.slicko.gateway.filter;
 
 import java.util.UUID;
-import org.springframework.cloud.gateway.filter.GatewayFilterChain;
-import org.springframework.cloud.gateway.filter.GlobalFilter;
+import java.util.regex.Pattern;
 import org.springframework.core.Ordered;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
-/** Creates X-Correlation-Id if absent and strips spoofed internal headers (PDF s22.2). */
 @Component
-public class CorrelationIdGlobalFilter implements GlobalFilter, Ordered {
+public class CorrelationIdGlobalFilter implements WebFilter, Ordered {
+
     public static final String HEADER = "X-Correlation-Id";
+    private static final Pattern SAFE = Pattern.compile("^[A-Za-z0-9-]{8,64}$");
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String id = exchange.getRequest().getHeaders().getFirst(HEADER);
-        if (id == null || id.isBlank()) id = UUID.randomUUID().toString();
+        if (id == null || id.isBlank() || !SAFE.matcher(id).matches()) {
+            id = UUID.randomUUID().toString();
+        }
         final String cid = id;
-        var request = exchange.getRequest().mutate()
+        ServerHttpRequest request = exchange.getRequest().mutate()
                 .headers(h -> {
                     h.set(HEADER, cid);
-                    h.remove("X-Internal-Token");   // never trust client-supplied internal headers
+                    h.remove("X-Internal-Token");
                     h.remove("X-User-Id");
+                    h.remove("X-Caller-Service");
                 }).build();
         exchange.getResponse().getHeaders().set(HEADER, cid);
         return chain.filter(exchange.mutate().request(request).build());
     }
-    @Override public int getOrder() { return Ordered.HIGHEST_PRECEDENCE; }
+
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE;
+    }
 }

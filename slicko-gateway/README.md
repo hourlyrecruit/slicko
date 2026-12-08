@@ -61,5 +61,6 @@ docker compose --profile core up -d gateway
 
 ## Status
 
-Routing, edge security, correlation, rate limiting and circuit-breaker fallback are in place.
-CORS allow-listing and the Swagger aggregation remain to be configured when the Angular portals exist.
+Routing, edge security, correlation, rate limiting, CORS allow-listing, blocked-path handling,
+error normalisation and circuit-breaker fallback are in place.
+The Swagger/OpenAPI aggregation remains to be configured when the Angular portals exist.

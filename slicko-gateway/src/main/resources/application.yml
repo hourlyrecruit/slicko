@@ -19,10 +19,20 @@ spring:
     gateway:
       server:
         webflux:
-          # Static routes: no service registry (docs/slicko/01-ARCHITECTURE/api-gateway.md, PD-34).
-          # Every upstream is configuration, overridable per environment.
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 10s
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${PORTAL_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202}
+                allowed-methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+                allowed-headers: "Authorization,Content-Type,X-Correlation-Id,Idempotency-Key,Accept"
+                exposed-headers: "X-Correlation-Id,Retry-After"
+                allow-credentials: true
+                max-age: 600
           default-filters:
-            - name: Retry                        # retry GET only
+            - name: Retry
               args:
                 retries: 2
                 methods: GET
@@ -33,110 +43,202 @@ spring:
             - name: RequestRateLimiter
               args:
                 key-resolver: "#{@ipKeyResolver}"
-                redis-rate-limiter.replenishRate: 2
-                redis-rate-limiter.burstCapacity: 120
+                redis-rate-limiter.replenishRate: 1
+                redis-rate-limiter.burstCapacity: 100
                 redis-rate-limiter.requestedTokens: 1
           routes:
             - id: auth
-              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              uri: lb://slicko-auth
               order: 0
               predicates:
-                - Path=/api/v1/auth/**,/api/v1/admin/users/**,/api/v1/admin/roles/**
+                - Path=/api/v1/auth/**
               filters:
                 - name: CircuitBreaker
                   args: { name: auth-cb, fallbackUri: "forward:/fallback" }
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 10
+                    redis-rate-limiter.requestedTokens: 1
 
-            # Declared before the user route: /api/v1/users/me/notification-preferences is Notification's.
-            - id: notification
-              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8091}
+            - id: auth-admin
+              uri: lb://slicko-auth
               order: 1
               predicates:
-                - Path=/api/v1/users/me/notification-preferences,/api/v1/admin/notification-templates/**
+                - Path=/api/v1/admin/roles/**,/api/v1/admin/permissions/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: auth-admin-cb, fallbackUri: "forward:/fallback" }
+
+            - id: notification
+              uri: lb://slicko-notification
+              order: 2
+              predicates:
+                - Path=/api/v1/notifications/**
               filters:
                 - name: CircuitBreaker
                   args: { name: notification-cb, fallbackUri: "forward:/fallback" }
 
-            # Declared before order: customer tracking lives under /api/v1/orders/{id}/tracking but belongs to Shipping.
-            - id: shipping
-              uri: ${SHIPPING_SERVICE_URL:http://localhost:8090}
-              order: 2
+            - id: shipping-tracking
+              uri: lb://slicko-shipping
+              order: 3
               predicates:
-                - Path=/api/v1/orders/*/tracking,/api/v1/shipments/**,/api/v1/seller/shipments/**,/api/v1/admin/shipments/**,/api/v1/serviceability/**
+                - Path=/api/v1/orders/*/tracking
               filters:
                 - name: CircuitBreaker
                   args: { name: shipping-cb, fallbackUri: "forward:/fallback" }
 
-            - id: seller
-              uri: ${SELLER_SERVICE_URL:http://localhost:8083}
-              order: 3
+            - id: shipping
+              uri: lb://slicko-shipping
+              order: 4
               predicates:
-                - Path=/api/v1/sellers/**,/api/v1/seller-applications/**,/api/v1/admin/sellers/**,/api/v1/admin/seller-applications/**
+                - Path=/api/v1/shipments/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: shipping-cb, fallbackUri: "forward:/fallback" }
+
+            - id: sellers-admin
+              uri: lb://slicko-seller
+              order: 5
+              predicates:
+                - Path=/api/v1/admin/sellers/**
               filters:
                 - name: CircuitBreaker
                   args: { name: seller-cb, fallbackUri: "forward:/fallback" }
 
-            - id: catalog
-              uri: ${CATALOG_SERVICE_URL:http://localhost:8084}
-              order: 4
+            - id: sellers
+              uri: lb://slicko-seller
+              order: 6
               predicates:
-                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**,/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/brands/**
+                - Path=/api/v1/sellers/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: seller-cb, fallbackUri: "forward:/fallback" }
+
+            - id: catalog-admin
+              uri: lb://slicko-catalog
+              order: 7
+              predicates:
+                - Path=/api/v1/admin/products/**,/api/v1/admin/categories/**,/api/v1/admin/brands/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: catalog-cb, fallbackUri: "forward:/fallback" }
+
+            - id: catalog-seller
+              uri: lb://slicko-catalog
+              order: 8
+              predicates:
+                - Path=/api/v1/seller/products/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: catalog-cb, fallbackUri: "forward:/fallback" }
+
+            - id: catalog-public
+              uri: lb://slicko-catalog
+              order: 9
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/brands/**
               filters:
                 - name: CircuitBreaker
                   args: { name: catalog-cb, fallbackUri: "forward:/fallback" }
 
             - id: inventory
-              uri: ${INVENTORY_SERVICE_URL:http://localhost:8085}
-              order: 5
+              uri: lb://slicko-inventory
+              order: 10
               predicates:
-                - Path=/api/v1/seller/inventory/**,/api/v1/admin/inventory/**
+                - Path=/api/v1/inventory/**
               filters:
                 - name: CircuitBreaker
                   args: { name: inventory-cb, fallbackUri: "forward:/fallback" }
 
             - id: cart
-              uri: ${CART_SERVICE_URL:http://localhost:8086}
-              order: 6
+              uri: lb://slicko-cart
+              order: 11
               predicates:
                 - Path=/api/v1/cart/**,/api/v1/wishlist/**
               filters:
                 - name: CircuitBreaker
                   args: { name: cart-cb, fallbackUri: "forward:/fallback" }
 
-            - id: order
-              uri: ${ORDER_SERVICE_URL:http://localhost:8087}
-              order: 7
+            - id: checkout
+              uri: lb://slicko-order
+              order: 12
               predicates:
-                - Path=/api/v1/checkout/**,/api/v1/orders/**,/api/v1/seller-orders/**,/api/v1/admin/orders/**
+                - Path=/api/v1/checkout,/api/v1/checkout/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: order-cb, fallbackUri: "forward:/fallback" }
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 10
+                    redis-rate-limiter.requestedTokens: 1
+
+            - id: seller-orders
+              uri: lb://slicko-order
+              order: 13
+              predicates:
+                - Path=/api/v1/seller-orders/**
               filters:
                 - name: CircuitBreaker
                   args: { name: order-cb, fallbackUri: "forward:/fallback" }
 
-            - id: payment
-              uri: ${PAYMENT_SERVICE_URL:http://localhost:8088}
-              order: 8
+            - id: orders
+              uri: lb://slicko-order
+              order: 14
               predicates:
-                - Path=/api/v1/payments/**,/api/v1/webhooks/razorpay,/api/v1/admin/refunds/**
+                - Path=/api/v1/orders/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: order-cb, fallbackUri: "forward:/fallback" }
+
+            - id: payments-webhook
+              uri: lb://slicko-payment
+              order: 15
+              predicates:
+                - Path=/api/v1/webhooks/razorpay
               filters:
                 - name: CircuitBreaker
                   args: { name: payment-cb, fallbackUri: "forward:/fallback" }
 
-            - id: commission
-              uri: ${COMMISSION_SERVICE_URL:http://localhost:8089}
-              order: 9
+            - id: payments
+              uri: lb://slicko-payment
+              order: 16
               predicates:
-                - Path=/api/v1/seller/earnings/**,/api/v1/seller/settlements/**,/api/v1/admin/commission-rules/**,/api/v1/admin/commissions/**,/api/v1/admin/settlements/**
+                - Path=/api/v1/payments/**,/api/v1/admin/refunds/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: payment-cb, fallbackUri: "forward:/fallback" }
+
+            - id: commissions
+              uri: lb://slicko-commission
+              order: 17
+              predicates:
+                - Path=/api/v1/commissions/**
               filters:
                 - name: CircuitBreaker
                   args: { name: commission-cb, fallbackUri: "forward:/fallback" }
 
-            - id: user
-              uri: ${USER_SERVICE_URL:http://localhost:8082}
-              order: 10
+            - id: settlements
+              uri: lb://slicko-commission
+              order: 18
+              predicates:
+                - Path=/api/v1/settlements/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: commission-cb, fallbackUri: "forward:/fallback" }
+
+            - id: users
+              uri: lb://slicko-user
+              order: 19
               predicates:
                 - Path=/api/v1/users/**,/api/v1/admin/customers/**
               filters:
                 - name: CircuitBreaker
                   args: { name: user-cb, fallbackUri: "forward:/fallback" }
+
 resilience4j:
   circuitbreaker:
     configs:
@@ -161,3 +263,15 @@ logging:
   structured:
     format:
       console: logstash
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30

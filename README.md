@@ -27,7 +27,7 @@ Business logic is not implemented yet. The behaviour to build is specified in [`
 |---|---|
 | Front end | Angular + TypeScript (not yet present in this repository) |
 | Back end | Java 21, Spring Boot 4.0.9 |
-| Cloud | Spring Cloud 2025.1.4 (Gateway, OpenFeign, CircuitBreaker) |
+| Cloud | Spring Cloud 2025.1.4 (Gateway, OpenFeign, CircuitBreaker, Netflix Eureka) |
 | Gateway | Spring Cloud Gateway (WebFlux) |
 | Messaging | Apache Kafka (KRaft locally) |
 | Database | PostgreSQL 17, one database per service |

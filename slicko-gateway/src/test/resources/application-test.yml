@@ -1,0 +1,15 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters: []
+  data:
+    redis:
+      host: localhost
+      port: 6399
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:65535/.well-known/jwks.json

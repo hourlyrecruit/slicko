@@ -36,7 +36,8 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}resilience4j:
+      port: ${REDIS_PORT:6379}
+resilience4j:
   circuitbreaker:
     configs:
       default:
@@ -65,3 +66,15 @@ logging:
   structured:
     format:
       console: logstash                        # JSON logs; correlationId comes from MDC
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
