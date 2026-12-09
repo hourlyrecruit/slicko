@@ -63,6 +63,21 @@ logging:
     format:
       console: logstash                         # JSON logs; correlationId comes from MDC
 
+slicko:
+  internal:
+    # X-Caller-Service allowlist for /internal/** (service doc s9).
+    allowed-callers: ${SELLER_ALLOWED_CALLERS:auth-service,catalog-service,inventory-service,order-service,shipping-service}
+  services:
+    # Best-effort immediate role revocation on suspension; the event remains the reliable path.
+    auth-url: ${AUTH_URL:}
+  storage:
+    # Prefix of a signed read URL for reviewer access to seller documents.
+    documents-base-url: ${SELLER_DOCS_BASE_URL:}
+    signed-url-ttl-seconds: ${SELLER_DOCS_URL_TTL_SECONDS:900}
+  outbox:
+    relay-interval-ms: ${OUTBOX_RELAY_INTERVAL_MS:1000}
+    relay-initial-delay-ms: ${OUTBOX_RELAY_INITIAL_DELAY_MS:5000}
+
 eureka:
   client:
     service-url:

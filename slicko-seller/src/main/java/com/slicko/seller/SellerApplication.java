@@ -2,6 +2,7 @@ package com.slicko.seller;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Seller Management Service.
@@ -13,6 +14,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Reference: docs/slicko/02-SERVICE-DOCUMENTATION/seller-service.md
  */
 @SpringBootApplication
+@EnableScheduling
 public class SellerApplication {
     public static void main(String[] args) { SpringApplication.run(SellerApplication.class, args); }
 }
