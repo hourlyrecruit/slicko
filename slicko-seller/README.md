@@ -67,5 +67,7 @@ to match the entity mapping used by `ddl-auto: validate`.
 
 ## Status
 
-Business logic implemented and compiling. Integration behaviour against a live PostgreSQL, Kafka and
-Auth service is not yet exercised by tests; `SellerApplicationContextTest` is still a placeholder.
+Business logic implemented and compiling. `SellerFlowIntegrationTest` runs the core flows (apply, reject,
+withdraw, approve, suspend, reinstate, document review, eligibility) over HTTP with a mocked JWT against
+PostgreSQL in Testcontainers. Kafka is not started in those tests: they assert the outbox row instead.
+A run against a live Auth service and a real broker is still not done.
