@@ -47,8 +47,8 @@ slicko:
   payment:
     razorpay:
       base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com}
-      key-id: ${RAZORPAY_KEY_ID:}
-      key-secret: ${RAZORPAY_KEY_SECRET:}
+      key-id: rzp_test_UAIBkbRgYZYqSA
+      key-secret: iSrk2B0bi4kwPFDvhq5mpg39
       webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
     order-service:
       base-url: ${ORDER_SERVICE_URL:http://localhost:8087}
