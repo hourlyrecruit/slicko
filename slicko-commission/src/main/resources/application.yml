@@ -74,3 +74,11 @@ eureka:
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
     lease-renewal-interval-in-seconds: 10
     lease-expiration-duration-in-seconds: 30
+
+slicko:
+  services:
+    seller-url: ${SELLER_SERVICE_URL:http://localhost:8083}
+  internal:
+    allowed-callers: order-service
+  outbox:
+    enabled: true
