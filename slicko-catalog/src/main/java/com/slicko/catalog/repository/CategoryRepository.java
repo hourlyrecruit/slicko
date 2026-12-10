@@ -24,6 +24,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findAllByParentIdAndActiveTrueOrderByNameAsc(Long parentId);
 
+    List<Category> findAllByParentIdOrderByNameAsc(Long parentId);
+
     boolean existsBySlugAndIdNot(String slug, Long id);
 
     boolean existsByParentId(Long parentId);

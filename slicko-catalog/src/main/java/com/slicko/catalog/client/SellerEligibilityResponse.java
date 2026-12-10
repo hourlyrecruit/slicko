@@ -1,10 +1,13 @@
-
 package com.slicko.catalog.client;
 
+import java.util.List;
+import java.util.UUID;
+
 public record SellerEligibilityResponse(
-    boolean approved,
-    boolean active,
-    boolean eligible,
-    String message
+        UUID sellerId,
+        String status,
+        boolean eligible,
+        String fulfilmentType,
+        List<String> reasons
 ) {
 }

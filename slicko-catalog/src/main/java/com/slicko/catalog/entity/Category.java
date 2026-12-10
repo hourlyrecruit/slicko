@@ -85,7 +85,7 @@ public class Category {
     private OffsetDateTime updatedAt;
 
     // JPA no-argument constructor.
-    protected Category() {
+    public Category() {
     }
 
     // Initialize UUID and timestamps before inserting.

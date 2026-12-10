@@ -8,12 +8,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ProductRepository extends JpaRepository<Product, Long> {
+public interface ProductRepository extends JpaRepository<Product, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Product> {
 
     Optional<Product> findByPublicId(UUID id);
+
+    Optional<Product> findBySlug(String slug);
 
     Optional<Product> findByPublicIdAndSellerId(
         UUID publicId,
@@ -27,8 +30,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
         Pageable pageable
     );
 
+    Page<Product> findByNameContainingIgnoreCase(
+        String name,
+        Pageable pageable
+    );
+
     Page<Product> findAllBySellerId(
         UUID sellerId,
         Pageable pageable
+    );
+
+    List<Product> findAllBySellerIdAndStatus(
+        UUID sellerId,
+        ProductStatus status
     );
 }

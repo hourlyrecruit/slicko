@@ -24,6 +24,8 @@ public interface ProductVariantRepository
 
     List<ProductVariant> findAllByProductIdOrderByIdAsc(Long productId);
 
+    List<ProductVariant> findAllByProductId(Long productId);
+
     List<ProductVariant> findAllByProductIdAndStatusOrderByIdAsc(
         Long productId,
         String status

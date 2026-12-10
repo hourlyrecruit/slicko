@@ -21,9 +21,12 @@ import java.util.UUID;
 public class SellerVariantController {
 
     private final ProductVariantService variantService;
+    private final com.slicko.catalog.util.CurrentSellerResolver sellerResolver;
 
-    public SellerVariantController(ProductVariantService variantService) {
+    public SellerVariantController(ProductVariantService variantService,
+                                   com.slicko.catalog.util.CurrentSellerResolver sellerResolver) {
         this.variantService = variantService;
+        this.sellerResolver = sellerResolver;
     }
 
     @PostMapping
@@ -35,7 +38,7 @@ public class SellerVariantController {
 
         return variantService.create(
             productId,
-            getSellerId(authentication),
+            sellerResolver.resolve(),
             request
         );
     }
@@ -47,7 +50,7 @@ public class SellerVariantController {
 
         return variantService.getByProduct(
             productId,
-            getSellerId(authentication)
+            sellerResolver.resolve()
         );
     }
 
@@ -60,7 +63,7 @@ public class SellerVariantController {
         return variantService.getById(
             productId,
             variantId,
-            getSellerId(authentication)
+            sellerResolver.resolve()
         );
     }
 
@@ -74,7 +77,7 @@ public class SellerVariantController {
         return variantService.update(
             productId,
             variantId,
-            getSellerId(authentication),
+            sellerResolver.resolve(),
             request
         );
     }
@@ -88,7 +91,7 @@ public class SellerVariantController {
         return variantService.setDefault(
             productId,
             variantId,
-            getSellerId(authentication)
+            sellerResolver.resolve()
         );
     }
 
@@ -102,24 +105,8 @@ public class SellerVariantController {
         variantService.deactivate(
             productId,
             variantId,
-            getSellerId(authentication)
+            sellerResolver.resolve()
         );
     }
 
-    private UUID getSellerId(Authentication authentication) {
-
-        if (authentication != null &&
-            authentication.getPrincipal() instanceof Jwt jwt) {
-
-            String sellerId = jwt.getClaimAsString("seller_id");
-
-            if (sellerId != null && !sellerId.isBlank()) {
-                return UUID.fromString(sellerId);
-            }
-        }
-
-        throw new IllegalStateException(
-            "Seller ID is missing from authenticated JWT"
-        );
-    }
 }

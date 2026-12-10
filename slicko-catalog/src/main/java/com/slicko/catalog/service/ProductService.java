@@ -14,9 +14,26 @@ public interface ProductService {
 
     ProductResponse get(UUID id);
 
-    Page<ProductResponse> browse(int page, int size, String search);
+    ProductResponse getOwn(UUID id);
+
+    ProductResponse getBySlug(String slug);
+
+    com.slicko.catalog.dto.response.ProductDetailResponse getDetail(UUID id);
+
+    com.slicko.catalog.dto.response.ProductDetailResponse getDetailBySlug(String slug);
+
+    org.springframework.data.domain.Page<ProductSummaryResponse> browse(
+            java.util.UUID categoryId, java.util.UUID brandId, java.util.UUID sellerId,
+            Long minPricePaise, Long maxPricePaise, String q, String sort,
+            int page, int size);
+
+    Page<ProductResponse> search(String q, int page, int size);
 
     Page<ProductResponse> sellerProducts(UUID sellerId, int page, int size);
 
+    Page<ProductResponse> myProducts(int page, int size);
+
     void submit(UUID id);
+
+    void deactivate(UUID id);
 }

@@ -41,11 +41,11 @@ JDK 25 is installed at `C:\Users\jiten\.jdks\temurin-25`. If it is not in the li
 
 Keep **Working directory** empty. IntelliJ then uses the module folder, and the service finds `.env` in the parent folder.
 
-The VM option `-Duser.timezone=UTC` is required. Without it, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
+The VM option `-Duser.timezone=Asia/Kolkata -Xmx384m` is required. Without it, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
 
 ## 5. Start the services
 
-Start Eureka first and wait for `Started EurekaServerApplication`. Then add a configuration for each service you need, with `-Duser.timezone=UTC -Xmx384m` as the VM options.
+Start Eureka first and wait for `Started EurekaServerApplication`. Then add a configuration for each service you need, with `-Duser.timezone=Asia/Kolkata -Xmx384m` as the VM options.
 
 | Name | Module | Main class | Port |
 |---|---|---|---|

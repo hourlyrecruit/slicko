@@ -37,8 +37,14 @@ public record UpdateProductRequest(
     String slug,
 
     @Size(
-        max = 10000,
-        message = "Description must not exceed 10000 characters"
+        max = 500,
+        message = "Short description must not exceed 500 characters"
+    )
+    String shortDescription,
+
+    @Size(
+        max = 5000,
+        message = "Description must not exceed 5000 characters"
     )
     String description,
 
@@ -56,7 +62,9 @@ public record UpdateProductRequest(
         max = 20,
         message = "Tax code must not exceed 20 characters"
     )
-    String taxCode
+    String taxCode,
+
+    Boolean isReturnable
 
 ) {
 }

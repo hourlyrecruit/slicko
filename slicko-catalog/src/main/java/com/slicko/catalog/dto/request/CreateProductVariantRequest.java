@@ -29,6 +29,22 @@ public record CreateProductVariantRequest(
     @Pattern(regexp = "INR", message = "Only INR currency is supported")
     String currency,
 
+    @Min(value = 0, message = "Tax rate cannot be negative")
+    @Max(value = 5000, message = "Tax rate cannot exceed 5000 basis points")
+    Integer taxRateBps,
+
+    @Min(value = 0, message = "Weight cannot be negative")
+    Integer weightGrams,
+
+    @Positive(message = "Length must be greater than zero")
+    Integer lengthMm,
+
+    @Positive(message = "Width must be greater than zero")
+    Integer widthMm,
+
+    @Positive(message = "Height must be greater than zero")
+    Integer heightMm,
+
     Boolean defaultVariant
 
 ) {

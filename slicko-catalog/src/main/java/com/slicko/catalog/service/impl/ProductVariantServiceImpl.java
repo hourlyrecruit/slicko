@@ -72,6 +72,11 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         variant.setPricePaise(request.pricePaise());
         variant.setMrpPaise(request.mrpPaise());
         variant.setCurrency(request.currency().trim().toUpperCase(Locale.ROOT));
+        variant.setTaxRateBps(request.taxRateBps());
+        variant.setWeightGrams(request.weightGrams());
+        variant.setLengthMm(request.lengthMm());
+        variant.setWidthMm(request.widthMm());
+        variant.setHeightMm(request.heightMm());
         variant.setStatus("ACTIVE");
         variant.setDefaultVariant(makeDefault);
 
@@ -131,6 +136,11 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         variant.setVariantName(request.variantName().trim());
         variant.setPricePaise(request.pricePaise());
         variant.setMrpPaise(request.mrpPaise());
+        variant.setTaxRateBps(request.taxRateBps());
+        variant.setWeightGrams(request.weightGrams());
+        variant.setLengthMm(request.lengthMm());
+        variant.setWidthMm(request.widthMm());
+        variant.setHeightMm(request.heightMm());
 
         return toResponse(variantRepository.save(variant));
     }
