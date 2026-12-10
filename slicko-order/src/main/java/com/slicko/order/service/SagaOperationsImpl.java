@@ -70,7 +70,7 @@ public class SagaOperationsImpl implements SagaOperations {
         SagaState saga = saga(sagaId);
         Order order = order(saga);
         JsonNode response = paymentClient.createPayment(
-            order.getPublicId(), order.getGrandTotalPaise(), order.getCurrency(),
+            order.getPublicId(), order.getCustomerAuthUserId(), order.getGrandTotalPaise(), order.getCurrency(),
             "pay-" + order.getPublicId());
         JsonNode data = response == null ? null : response.path("data");
         if (data == null || data.isMissingNode()

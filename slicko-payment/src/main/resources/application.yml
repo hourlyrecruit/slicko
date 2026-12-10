@@ -1,5 +1,8 @@
 server:
   port: ${SERVER_PORT:8088}
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 5s
 spring:
   application:
     name: slicko-payment
@@ -11,7 +14,7 @@ spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/payment_db
     username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:postgres}
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}   # per task = (DB max connections / total tasks) with headroom
   jpa:
@@ -30,29 +33,30 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     producer:
       acks: all
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         enable.idempotence: true
     consumer:
       group-id: payment-service       # one group per consuming service
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       enable-auto-commit: false
       auto-offset-reset: earliest
     listener:
       ack-mode: manual                    # commit AFTER successful processing (at-least-once)
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-resilience4j:
-  circuitbreaker:
-    configs:
-      default:
-        sliding-window-size: 20
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 30s
-  timelimiter:
-    configs:
-      default:
-        timeout-duration: 3s                   # 2-3 s internal, 10 s Razorpay (PDF s34)
+slicko:
+  payment:
+    razorpay:
+      base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com}
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    order-service:
+      base-url: ${ORDER_SERVICE_URL:http://localhost:8087}
+    outbox:
+      topic: ${PAYMENT_KAFKA_TOPIC:slicko.payment.payment.v1}
+      poll-interval-ms: ${PAYMENT_OUTBOX_POLL_INTERVAL_MS:1000}
+    webhooks:
+      poll-interval-ms: ${PAYMENT_WEBHOOK_POLL_INTERVAL_MS:1000}
 management:
   endpoints:
     web:

@@ -201,6 +201,7 @@ services:
       <<: *svc-env
       CATALOG_URL: http://catalog-service:8084
       PAYMENT_URL: http://payment-service:8088
+      PAYMENT_INTERNAL_TOKEN: ${PAYMENT_INTERNAL_TOKEN:-}
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -213,7 +214,11 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
-    depends_on: *svc-deps
+      PAYMENT_INTERNAL_TOKEN: ${PAYMENT_INTERNAL_TOKEN:-}
+      ORDER_SERVICE_URL: http://order-service:8087
+    depends_on:
+      <<: *svc-deps
+      order-service: { condition: service_started }
     networks: [slicko]
 
   commission-service:

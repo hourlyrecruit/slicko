@@ -190,6 +190,8 @@ src/main/java/com/slicko/payment/
 
 Database: `payment_db`. Four domain tables plus standard `outbox_events` and `processed_events`.
 
+> **Implementation note:** the deployed schema is the Flyway `V1` baseline plus `V2__payment_service_business_fields.sql`. It retains the UUID column names `rzp_order_id`, `rzp_payment_id`, and `amount`; `V2` adds payment ownership, request hashes, expiry/capture/failure metadata, refund retry metadata, and the active-payment index. The tables below describe the logical model and are not literal SQL column names.
+
 ### 4.1 `payments`
 
 | Column | Data Type | PK | FK | Nullable | Default | Constraints | Description |
@@ -377,13 +379,20 @@ Base path `/api/v1`. Endpoint count: **10** (2 customer, 1 webhook, 3 admin, 4 i
 ### 6.2 Create payment
 
 `POST /internal/v1/payments`
-Headers: `Idempotency-Key: pay-3c9a8b7d-1`, `X-Caller-Service: order-service`
+Headers: `Idempotency-Key: pay-3c9a8b7d-1`, `X-Caller-Service: order-service`, `X-Internal-Service-Token: <shared-secret>`, `Authorization: Bearer <customer-jwt>`
 
 ```json
-{ "orderId": "3c9a8b7d-2e1f-4a6b-9c8d-7e6f5a4b3c2d", "amountPaise": 764700, "currency": "INR" }
+{
+  "orderId": "3c9a8b7d-2e1f-4a6b-9c8d-7e6f5a4b3c2d",
+  "amountPaise": 764700,
+  "currency": "INR",
+  "customerAuthUserId": "f1e2d3c4-b5a6-4789-8c0d-1e2f3a4b5c6d"
+}
 ```
 
 `201 Created`
+
+Before creating a gateway order, Payment fetches Order's payment context and checks that the amount, currency, payable state, and customer match the authenticated caller.
 
 ```json
 {
@@ -572,15 +581,15 @@ Idempotency: `processed_events`; the payment state machine is transition-guarded
 
 | Concern | Rule |
 |---|---|
-| Secrets | Razorpay key secret and webhook secret are configuration, never logged, never stored in a table |
-| Webhook authenticity | HMAC over the raw body; constant-time compare; signature failures stored and alerted |
+| Secrets | Razorpay key secret, webhook secret, and the Order-to-Payment internal token are configuration only; never logged or stored in a table |
+| Webhook authenticity | HMAC over the raw body; constant-time compare; signature failures are stored as ignored and return `400` |
 | Replay | Unique `gateway_event_id`; duplicate events cannot change state twice |
 | Browser trust | A client callback alone never marks a payment successful |
 | Refund authorisation | Internal callers or `refund.approve`; amounts bounded by the captured balance |
 | Data minimisation | No card data, CVV or full payment instrument details stored |
 | Ownership | A customer can read only their own payment |
-| Audit | Every state change, manual refund and webhook is persisted with timestamps and correlation ID |
-| Reconciliation | Captured payments without confirmed orders are surfaced, not ignored |
+| Audit | Payment gateway interactions, verified webhook deliveries, refunds, and event publications have durable database records |
+| Internal routes | Require a valid JWT, shared internal token, and allowed caller-service header |
 
 ## 10. Business workflows and state transitions
 
@@ -643,9 +652,9 @@ flowchart TD
 | Scenario | Handling |
 |---|---|
 | Gateway timeout on create | No local payment row; Order sees `503` and compensates |
-| Gateway timeout on refund | Refund row `INITIATED`; reconciliation checks gateway status before retrying to avoid a double refund |
+| Gateway timeout on refund | Refund row becomes retryable; retries use the same idempotency key, up to five attempts |
 | Webhook arrives twice | Second delivery hits the unique gateway event ID and is acknowledged without effect |
-| Webhook arrives for an unknown order | Event stored `RECEIVED`, processing marks it `FAILED` with reason `PAYMENT_NOT_FOUND` and alerts operations |
+| Webhook arrives before its payment/refund row | Event remains `RECEIVED` and is retried by the webhook processor |
 | Payment captured after order cancelled | Payment stays `CAPTURED`; Order initiates a refund with reason `LATE_PAYMENT` |
 | Key rotated | Old secret retained for a transition window in configuration `Proposed` |
 
@@ -660,4 +669,4 @@ flowchart TD
 | Integration | Flyway from empty; outbox with state change; Razorpay client stubbed with realistic responses |
 | Security | Forged webhook rejected; replayed event ignored; signature computed over modified body fails; secrets absent from logs |
 | Negative | Refund without capture; refund more than remaining; verify with the wrong order's payment; unsupported payment method |
-| Reconciliation | Job detects a captured payment with no confirmed order and a stuck refund |
+| Reconciliation | A scheduled job creates durable cases for captures without an `ORDER_CONFIRMED` event; refund retries and stale payment expiry are also scheduled |
