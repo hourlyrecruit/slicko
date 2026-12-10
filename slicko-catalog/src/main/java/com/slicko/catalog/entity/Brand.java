@@ -80,7 +80,7 @@ public class Brand {
     private OffsetDateTime updatedAt;
 
     // JPA no-argument constructor.
-    protected Brand() {
+    public Brand() {
     }
 
     // Initialize UUID and timestamps before inserting.

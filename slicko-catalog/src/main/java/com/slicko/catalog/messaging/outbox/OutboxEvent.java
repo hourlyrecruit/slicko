@@ -1,1 +1,0 @@
-package com.slicko.catalog.messaging.outbox; /** TODO: persist domain events transactionally before publishing to Kafka. */ public class OutboxEvent { }

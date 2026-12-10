@@ -76,6 +76,21 @@ public class ProductVariant {
     @Column(name = "currency", nullable = false, length = 3)
     private String currency = "INR";
 
+    @Column(name = "tax_rate_bps")
+    private Integer taxRateBps;
+
+    @Column(name = "weight_grams")
+    private Integer weightGrams;
+
+    @Column(name = "length_mm")
+    private Integer lengthMm;
+
+    @Column(name = "width_mm")
+    private Integer widthMm;
+
+    @Column(name = "height_mm")
+    private Integer heightMm;
+
     @Column(name = "status", nullable = false, length = 12)
     private String status = "ACTIVE";
 
@@ -179,6 +194,46 @@ public class ProductVariant {
 
     public void setCurrency(String currency) {
         this.currency = currency;
+    }
+
+    public Integer getTaxRateBps() {
+        return taxRateBps;
+    }
+
+    public void setTaxRateBps(Integer taxRateBps) {
+        this.taxRateBps = taxRateBps;
+    }
+
+    public Integer getWeightGrams() {
+        return weightGrams;
+    }
+
+    public void setWeightGrams(Integer weightGrams) {
+        this.weightGrams = weightGrams;
+    }
+
+    public Integer getLengthMm() {
+        return lengthMm;
+    }
+
+    public void setLengthMm(Integer lengthMm) {
+        this.lengthMm = lengthMm;
+    }
+
+    public Integer getWidthMm() {
+        return widthMm;
+    }
+
+    public void setWidthMm(Integer widthMm) {
+        this.widthMm = widthMm;
+    }
+
+    public Integer getHeightMm() {
+        return heightMm;
+    }
+
+    public void setHeightMm(Integer heightMm) {
+        this.heightMm = heightMm;
     }
 
     public String getStatus() {

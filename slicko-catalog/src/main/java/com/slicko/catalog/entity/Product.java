@@ -1,6 +1,7 @@
 
 package com.slicko.catalog.entity;
 
+import com.slicko.catalog.enums.ModerationReasonCode;
 import com.slicko.catalog.enums.ProductStatus;
 
 import jakarta.persistence.*;
@@ -59,12 +60,28 @@ public class Product {
     @Column(nullable = false, length = 220)
     private String slug;
 
+    @Column(name = "short_description", length = 500)
+    private String shortDescription;
+
     @Column(columnDefinition = "text")
     private String description;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private ProductStatus status = ProductStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rejection_reason_code", length = 40)
+    private ModerationReasonCode rejectionReasonCode;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
+    @Column(name = "currency", nullable = false, length = 3)
+    private String currency = "INR";
+
+    @Column(name = "is_returnable", nullable = false)
+    private boolean returnable = true;
 
     @Column(name = "tax_rate_bps", nullable = false)
     private Integer taxRateBps = 0;
@@ -78,6 +95,15 @@ public class Product {
     @Column(name = "max_price_paise")
     private Long maxPricePaise;
 
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
+    @Column(name = "approved_at")
+    private OffsetDateTime approvedAt;
+
+    @Column(name = "approved_by")
+    private UUID approvedBy;
+
     @Column(name = "published_at")
     private OffsetDateTime publishedAt;
 
@@ -90,7 +116,7 @@ public class Product {
     @Version
     private Long version;
 
-    protected Product() {
+    public Product() {
         // Required by JPA
     }
 
@@ -168,12 +194,76 @@ public class Product {
         this.slug = slug;
     }
 
+    public String getShortDescription() {
+        return shortDescription;
+    }
+
+    public void setShortDescription(String shortDescription) {
+        this.shortDescription = shortDescription;
+    }
+
     public String getDescription() {
         return description;
     }
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public ModerationReasonCode getRejectionReasonCode() {
+        return rejectionReasonCode;
+    }
+
+    public void setRejectionReasonCode(ModerationReasonCode rejectionReasonCode) {
+        this.rejectionReasonCode = rejectionReasonCode;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public boolean isReturnable() {
+        return returnable;
+    }
+
+    public void setReturnable(boolean returnable) {
+        this.returnable = returnable;
+    }
+
+    public OffsetDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(OffsetDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public OffsetDateTime getApprovedAt() {
+        return approvedAt;
+    }
+
+    public void setApprovedAt(OffsetDateTime approvedAt) {
+        this.approvedAt = approvedAt;
+    }
+
+    public UUID getApprovedBy() {
+        return approvedBy;
+    }
+
+    public void setApprovedBy(UUID approvedBy) {
+        this.approvedBy = approvedBy;
     }
 
     public ProductStatus getStatus() {

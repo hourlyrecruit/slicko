@@ -38,7 +38,9 @@ services:
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    ports: ["5432:5432"]
+    # 11 services x DB_POOL_SIZE (10) needs more than the default 100 connections.
+    command: ["postgres", "-c", "max_connections=300"]
+    ports: ["${DB_HOST_PORT:-5432}:5432"]   # set DB_HOST_PORT when 5432 is already in use
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d   # creates one database per service
@@ -56,6 +58,7 @@ services:
 
   eureka-server:
     build: { context: ., dockerfile: slicko-eureka/Dockerfile }
+    profiles: [core]                       # only needed by the backend services in "core"
     ports: ["8761:8761"]
     environment:
       EUREKA_HOSTNAME: eureka-server

@@ -62,6 +62,8 @@ public class ImageServiceImpl implements ImageService {
         image.setProduct(product);
         image.setObjectKey(request.objectKey().trim());
         image.setAltText(normalizeAltText(request.altText()));
+        image.setContentType(request.contentType().trim());
+        image.setSizeBytes(request.sizeBytes());
 
         int sortOrder = request.sortOrder() != null
             ? request.sortOrder()
@@ -164,6 +166,31 @@ public class ImageServiceImpl implements ImageService {
             if (!remainingImages.isEmpty()) {
                 ProductImage nextPrimary = remainingImages.get(0);
                 nextPrimary.setPrimaryImage(true);
+            }
+        }
+    }
+
+    @Override
+    public void reorderImages(
+        UUID productId,
+        UUID sellerId,
+        java.util.List<java.util.UUID> orderedImageIds
+    ) {
+
+        Product product = findSellerProduct(productId, sellerId);
+
+        java.util.List<ProductImage> images =
+            imageRepository.findAllByProductIdOrderBySortOrderAscIdAsc(
+                product.getId()
+            );
+
+        for (int i = 0; i < orderedImageIds.size(); i++) {
+            java.util.UUID imageId = orderedImageIds.get(i);
+            for (ProductImage img : images) {
+                if (img.getPublicId().equals(imageId)) {
+                    img.setSortOrder(i);
+                    imageRepository.save(img);
+                }
             }
         }
     }

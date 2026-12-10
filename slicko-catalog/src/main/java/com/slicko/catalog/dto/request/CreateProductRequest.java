@@ -12,9 +12,6 @@ import java.util.UUID;
 
 public record CreateProductRequest(
 
-    @NotNull(message = "Seller ID is required")
-    UUID sellerId,
-
     @NotNull(message = "Category ID is required")
     UUID categoryId,
 
@@ -40,8 +37,14 @@ public record CreateProductRequest(
     String slug,
 
     @Size(
-        max = 10000,
-        message = "Description must not exceed 10000 characters"
+        max = 500,
+        message = "Short description must not exceed 500 characters"
+    )
+    String shortDescription,
+
+    @Size(
+        max = 5000,
+        message = "Description must not exceed 5000 characters"
     )
     String description,
 
@@ -53,7 +56,9 @@ public record CreateProductRequest(
         max = 20,
         message = "Tax code must not exceed 20 characters"
     )
-    String taxCode
+    String taxCode,
+
+    Boolean isReturnable
 
 ) {
 }

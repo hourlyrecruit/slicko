@@ -1,89 +1,43 @@
-
 package com.slicko.catalog.controller;
 
 import com.slicko.catalog.dto.request.CreateBrandRequest;
 import com.slicko.catalog.dto.response.BrandResponse;
 import com.slicko.catalog.service.BrandService;
-
+import com.slicko.common.error.ApiResponse;
 import jakarta.validation.Valid;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/brands")
+@RequestMapping("/api/v1")
 public class BrandController {
 
-    private final BrandService brandService;
+    private final BrandService service;
 
-    public BrandController(BrandService brandService) {
-        this.brandService = brandService;
+    public BrandController(BrandService service) {
+        this.service = service;
     }
 
-    /**
-     * Create a new brand.
-     */
-    @PostMapping
-    public ResponseEntity<BrandResponse> create(
-        @Valid @RequestBody CreateBrandRequest request) {
-
-        BrandResponse response = brandService.create(request);
-
-        return ResponseEntity
-            .status(HttpStatus.CREATED)
-            .body(response);
+    @GetMapping("/brands")
+    public ApiResponse<List<BrandResponse>> list() {
+        return ApiResponse.of(service.list());
     }
 
-    /**
-     * Get all active brands.
-     */
-    @GetMapping
-    public ResponseEntity<List<BrandResponse>> list() {
-
-        List<BrandResponse> response = brandService.list();
-
-        return ResponseEntity.ok(response);
+    @GetMapping("/brands/{brandId}")
+    public ApiResponse<BrandResponse> get(@PathVariable UUID brandId) {
+        return ApiResponse.of(service.get(brandId));
     }
 
-    /**
-     * Get brand by public UUID.
-     */
-    @GetMapping("/{brandId}")
-    public ResponseEntity<BrandResponse> get(
-        @PathVariable UUID brandId) {
-
-        BrandResponse response = brandService.get(brandId);
-
-        return ResponseEntity.ok(response);
+    @PostMapping("/admin/brands")
+    public ApiResponse<BrandResponse> create(@Valid @RequestBody CreateBrandRequest request) {
+        return ApiResponse.of(service.create(request));
     }
 
-    /**
-     * Update an existing brand.
-     */
-    @PutMapping("/{brandId}")
-    public ResponseEntity<BrandResponse> update(
-        @PathVariable UUID brandId,
-        @Valid @RequestBody CreateBrandRequest request) {
-
-        BrandResponse response =
-            brandService.update(brandId, request);
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * Soft-deactivate a brand.
-     */
-    @DeleteMapping("/{brandId}")
-    public ResponseEntity<Void> deactivate(
-        @PathVariable UUID brandId) {
-
-        brandService.deactivate(brandId);
-
-        return ResponseEntity.noContent().build();
+    @PutMapping("/admin/brands/{brandId}")
+    public ApiResponse<BrandResponse> update(@PathVariable UUID brandId,
+                                            @Valid @RequestBody CreateBrandRequest request) {
+        return ApiResponse.of(service.update(brandId, request));
     }
 }

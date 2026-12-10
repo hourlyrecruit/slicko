@@ -1,6 +1,8 @@
 package com.slicko.catalog.exception;
 
-public class ResourceNotFoundException extends RuntimeException {
+import com.slicko.common.error.NotFoundException;
+
+public class ResourceNotFoundException extends NotFoundException {
     public ResourceNotFoundException(String message) {
         super(message);
     }

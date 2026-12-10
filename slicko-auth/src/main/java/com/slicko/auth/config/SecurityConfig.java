@@ -1,6 +1,7 @@
 package com.slicko.auth.config;
 
 import com.slicko.common.security.SlickoJwtConverter;
+import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,14 +29,17 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/forgot-password").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/reset-password").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify-email").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify-otp").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/resend-otp").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/password/forgot").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/password/reset").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify/email").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify/email/resend").authenticated()
                 .requestMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())));
+            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())))
+            .exceptionHandling(e -> {
+                SlickoSecurityExceptionHandler h = new SlickoSecurityExceptionHandler();
+                e.authenticationEntryPoint(h).accessDeniedHandler(h);
+            });
         return http.build();
     }
 }

@@ -1,10 +1,8 @@
-
 package com.slicko.catalog.exception;
 
-public class BadRequestException extends RuntimeException {
+import com.slicko.common.error.BusinessRuleException;
 
-    private static final long serialVersionUID = 1L;
-
+public class BadRequestException extends BusinessRuleException {
     public BadRequestException(String message) {
         super(message);
     }

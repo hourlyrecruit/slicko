@@ -84,6 +84,19 @@ public class ProductImage {
     private boolean primaryImage = false;
 
     @Column(
+        name = "content_type",
+        nullable = false,
+        length = 50
+    )
+    private String contentType;
+
+    @Column(
+        name = "size_bytes",
+        nullable = false
+    )
+    private Long sizeBytes;
+
+    @Column(
         name = "created_at",
         nullable = false,
         updatable = false
@@ -155,6 +168,22 @@ public class ProductImage {
 
     public void setPrimaryImage(boolean primaryImage) {
         this.primaryImage = primaryImage;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
+    }
+
+    public Long getSizeBytes() {
+        return sizeBytes;
+    }
+
+    public void setSizeBytes(Long sizeBytes) {
+        this.sizeBytes = sizeBytes;
     }
 
     public OffsetDateTime getCreatedAt() {

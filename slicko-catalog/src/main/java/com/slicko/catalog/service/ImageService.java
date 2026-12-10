@@ -31,4 +31,10 @@ public interface ImageService {
         UUID imageId,
         UUID sellerId
     );
+
+    void reorderImages(
+        UUID productId,
+        UUID sellerId,
+        java.util.List<java.util.UUID> orderedImageIds
+    );
 }

@@ -52,4 +52,4 @@ Tests: `mvn -pl slicko-auth -am test`
 
 ## Status
 
-Skeleton: build, configuration, schema and security are in place; business logic is not implemented.
+Implemented: registration, login, refresh rotation/reuse detection, logout, password reset/change, email verification, role administration, internal identity endpoints, JWT RS256 + JWKS, seller role projection via Kafka, and transactional outbox. Kafka/Redis are optional at runtime for local dev.

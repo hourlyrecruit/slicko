@@ -1,10 +1,10 @@
-
 package com.slicko.catalog.config;
 
+import com.slicko.common.security.SlickoJwtConverter;
+import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,38 +14,26 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-        HttpSecurity http) throws Exception {
-
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        SlickoSecurityExceptionHandler handler = new SlickoSecurityExceptionHandler();
         return http
-
-            // REST API does not use browser sessions.
             .csrf(AbstractHttpConfigurer::disable)
-
-            // Stateless JWT authentication.
             .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
-
-            // API authorization rules.
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-
-                // Swagger and API documentation.
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/v3/api-docs/**"
                 ).permitAll()
-
-                // Health check.
                 .requestMatchers(
                     "/actuator/health",
+                    "/actuator/health/**",
+                    "/actuator/info",
+                    "/actuator/prometheus",
                     "/error"
                 ).permitAll()
-
-                // Public product browsing APIs.
-                .requestMatchers(
-                    HttpMethod.GET,
+                .requestMatchers(HttpMethod.GET,
                     "/api/v1/products",
                     "/api/v1/products/*",
                     "/api/v1/products/slug/*",
@@ -55,38 +43,26 @@ public class SecurityConfig {
                     "/api/v1/brands",
                     "/api/v1/brands/**"
                 ).permitAll()
-
-                // Admin product moderation.
                 .requestMatchers("/api/v1/admin/products/**")
-                .hasAuthority("product.moderate")
-
-                // Admin category and brand management.
+                    .hasAuthority("product.moderate")
                 .requestMatchers(
                     "/api/v1/admin/categories/**",
                     "/api/v1/admin/brands/**"
                 ).hasAuthority("catalog.manage")
-
-                // Internal service-to-service APIs.
                 .requestMatchers("/internal/v1/**")
-                .hasAuthority("SCOPE_catalog.internal")
-
-                // Seller APIs require authentication.
+                    .authenticated()
                 .requestMatchers("/api/v1/seller/**")
-                .authenticated()
-
-                // Every other API requires authentication.
+                    .authenticated()
                 .anyRequest().authenticated()
             )
-
-            // JWT authentication.
             .oauth2ResourceServer(oauth2 -> oauth2
-                .jwt(Customizer.withDefaults())
-            )
-
-            // Disable HTTP Basic and form login.
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(new SlickoJwtConverter())))
+            .exceptionHandling(e -> {
+                e.authenticationEntryPoint(handler);
+                e.accessDeniedHandler(handler);
+            })
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
-
             .build();
     }
 }

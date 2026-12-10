@@ -2,6 +2,7 @@
 package com.slicko.catalog.controller;
 
 import com.slicko.catalog.dto.request.CreateProductImageRequest;
+import com.slicko.catalog.dto.request.ReorderImagesRequest;
 import com.slicko.catalog.dto.response.ProductImageResponse;
 import com.slicko.catalog.service.ImageService;
 
@@ -21,9 +22,12 @@ import java.util.UUID;
 public class SellerImageController {
 
     private final ImageService imageService;
+    private final com.slicko.catalog.util.CurrentSellerResolver sellerResolver;
 
-    public SellerImageController(ImageService imageService) {
+    public SellerImageController(ImageService imageService,
+                                com.slicko.catalog.util.CurrentSellerResolver sellerResolver) {
         this.imageService = imageService;
+        this.sellerResolver = sellerResolver;
     }
 
     // Add product image metadata
@@ -34,7 +38,7 @@ public class SellerImageController {
         @AuthenticationPrincipal Jwt jwt
     ) {
 
-        UUID sellerId = getSellerId(jwt);
+        UUID sellerId = sellerResolver.resolve();
 
         ProductImageResponse response = imageService.addImage(
             productId,
@@ -54,7 +58,7 @@ public class SellerImageController {
         @AuthenticationPrincipal Jwt jwt
     ) {
 
-        UUID sellerId = getSellerId(jwt);
+        UUID sellerId = sellerResolver.resolve();
 
         return ResponseEntity.ok(
             imageService.getProductImages(productId, sellerId)
@@ -69,7 +73,7 @@ public class SellerImageController {
         @AuthenticationPrincipal Jwt jwt
     ) {
 
-        UUID sellerId = getSellerId(jwt);
+        UUID sellerId = sellerResolver.resolve();
 
         return ResponseEntity.ok(
             imageService.setPrimaryImage(
@@ -80,6 +84,25 @@ public class SellerImageController {
         );
     }
 
+    // Reorder product images
+    @PutMapping("/order")
+    public ResponseEntity<Void> reorderImages(
+        @PathVariable UUID productId,
+        @Valid @RequestBody ReorderImagesRequest request,
+        @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt
+    ) {
+
+        UUID sellerId = sellerResolver.resolve();
+
+        imageService.reorderImages(
+            productId,
+            sellerId,
+            request.imageIds()
+        );
+
+        return ResponseEntity.noContent().build();
+    }
+
     // Delete product image
     @DeleteMapping("/{imageId}")
     public ResponseEntity<Void> deleteImage(
@@ -88,7 +111,7 @@ public class SellerImageController {
         @AuthenticationPrincipal Jwt jwt
     ) {
 
-        UUID sellerId = getSellerId(jwt);
+        UUID sellerId = sellerResolver.resolve();
 
         imageService.deleteImage(
             productId,
@@ -99,20 +122,4 @@ public class SellerImageController {
         return ResponseEntity.noContent().build();
     }
 
-    private UUID getSellerId(Jwt jwt) {
-
-        if (jwt == null || jwt.getClaimAsString("seller_id") == null) {
-            throw new IllegalArgumentException(
-                "Seller ID is missing from authentication token"
-            );
-        }
-
-        try {
-            return UUID.fromString(jwt.getClaimAsString("seller_id"));
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                "Invalid seller ID in authentication token"
-            );
-        }
-    }
 }

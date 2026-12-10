@@ -1,10 +1,10 @@
 # Build context = REPO ROOT (needs the parent POM and slicko-common).
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /w
 COPY . .
 RUN mvn -q -B -pl slicko-notification -am -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN useradd -r -u 1001 app
 USER app
 WORKDIR /app
