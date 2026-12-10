@@ -1,12 +1,39 @@
 package com.slicko.order.client;
 
-import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.UUID;
 
-/**
- * Typed REST client to slicko-payment for creating the payment context of a checkout.
- * Resolved by static URL (PD-34). TODO: declare methods per the payment service's API contract.
- * POSTs here carry an idempotency key: never retry automatically without one.
- */
-@FeignClient(name = "slicko-payment", url = "${slicko.services.payment-url:http://localhost:8088}")
-public interface PaymentClient {
+@Component
+public class PaymentClient {
+
+    private final RestClient restClient;
+    private final InternalServiceHeaders headers;
+
+    public PaymentClient(
+        @Qualifier("paymentRestClient") RestClient restClient,
+        InternalServiceHeaders headers
+    ) {
+        this.restClient = restClient;
+        this.headers = headers;
+    }
+
+    public JsonNode createPayment(UUID orderId, long amountPaise, String currency, String idempotencyKey) {
+        Object request = java.util.Map.of(
+            "orderId", orderId,
+            "amountPaise", amountPaise,
+            "currency", currency
+        );
+        return restClient.post()
+            .uri("/internal/v1/payments")
+            .headers(httpHeaders -> {
+                headers.apply(httpHeaders);
+                httpHeaders.set("Idempotency-Key", idempotencyKey);
+            })
+            .body(request)
+            .retrieve()
+            .body(JsonNode.class);
+    }
 }
