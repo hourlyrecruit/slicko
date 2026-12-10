@@ -20,7 +20,7 @@ Run in a terminal at the repo root:
 
 ```bash
 docker compose up -d                    # PostgreSQL + Redis
-docker compose --profile kafka up -d    # + Kafka and kafka-ui on :8090
+docker compose --profile kafka up -d    # + Kafka and kafka-ui on :8095
 ```
 
 `docker ps` must show `slicko-postgres-1` as `(healthy)`.

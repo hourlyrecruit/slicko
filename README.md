@@ -152,7 +152,7 @@ Each service is independently buildable; nothing depends on another service's co
 ```bash
 cp .env.example .env          # then edit the values you need
 docker compose up -d          # PostgreSQL (11 databases) + Redis
-docker compose --profile kafka up -d   # + Kafka, topics, kafka-ui on :8090
+docker compose --profile kafka up -d   # + Kafka, topics, kafka-ui on :8095
 ```
 
 ### One service from the IDE or terminal
