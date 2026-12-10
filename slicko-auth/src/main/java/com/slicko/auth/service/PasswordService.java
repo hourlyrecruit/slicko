@@ -25,21 +25,31 @@ public class PasswordService {
     private final PasswordEncoder passwordEncoder;
     private final OutboxService outboxService;
     private final TokenService tokenService;
+    private final EmailService emailService;
 
     public PasswordService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-                           PasswordEncoder passwordEncoder, OutboxService outboxService, TokenService tokenService) {
+                           PasswordEncoder passwordEncoder, OutboxService outboxService, TokenService tokenService,
+                           EmailService emailService) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.outboxService = outboxService;
         this.tokenService = tokenService;
+        this.emailService = emailService;
+    }
+
+    public void forgot(ForgotPasswordRequest req) {
+        String email = com.slicko.auth.util.EmailNormalizer.normalize(req.email());
+        IssuedToken issued = issueResetToken(email);
+        if (issued != null) {
+            emailService.sendPasswordReset(issued.email(), issued.rawToken());
+        }
     }
 
     @Transactional
-    public void forgot(ForgotPasswordRequest req) {
-        String email = com.slicko.auth.util.EmailNormalizer.normalize(req.email());
+    public IssuedToken issueResetToken(String email) {
         User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null) return; // no enumeration
+        if (user == null) return null; // no enumeration
         // create token
         String raw = UUID.randomUUID().toString();
         PasswordResetToken t = new PasswordResetToken();
@@ -47,8 +57,7 @@ public class PasswordService {
         t.setTokenHash(TokenHasher.sha256(raw));
         t.setExpiresAt(OffsetDateTime.now().plusMinutes(30));
         tokenRepository.save(t);
-        // email sent via notification; here we just store. In dev, token printed.
-        System.out.println("PASSWORD_RESET_TOKEN for " + email + ": " + raw);
+        return new IssuedToken(user.getEmail(), raw);
     }
 
     @Transactional
@@ -90,4 +99,6 @@ public class PasswordService {
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
     }
+
+    public record IssuedToken(String email, String rawToken) {}
 }

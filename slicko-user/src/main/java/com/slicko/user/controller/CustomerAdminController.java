@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = "Customers (admin)", description = "Customer search and detail. Requires customer.read.")
 @RestController
 @RequestMapping("/api/v1/admin")
 public class CustomerAdminController {
@@ -37,6 +40,7 @@ public class CustomerAdminController {
         this.addressRepo = addressRepo;
     }
 
+    @Operation(summary = "Search customers", description = "Requires customer.read.")
     @PreAuthorize("hasAuthority('customer.read')")
     @GetMapping("/customers")
     public ResponseEntity<ApiResponse<List<CustomerSummaryResponse>>> list(@RequestParam(required = false) String query,
@@ -48,6 +52,7 @@ public class CustomerAdminController {
         return ResponseEntity.ok(ApiResponse.of(items, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages()));
     }
 
+    @Operation(summary = "Customer detail", description = "Requires customer.read.")
     @PreAuthorize("hasAuthority('customer.read')")
     @GetMapping("/customers/{customerId}")
     public ResponseEntity<ApiResponse<CustomerDetailResponse>> detail(@PathVariable UUID customerId) {

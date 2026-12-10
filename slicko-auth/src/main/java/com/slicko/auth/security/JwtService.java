@@ -34,7 +34,7 @@ public class JwtService {
                 .expiresAt(now.plus(ttlSeconds, ChronoUnit.SECONDS))
                 .id(UUID.randomUUID().toString())
                 .claim("roles", roles)
-                .claim("perms", permissions)
+                .claim("permissions", permissions)
                 .claim("token_type", "access")
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(keyHolder.getRsaKey().getKeyID()).build();

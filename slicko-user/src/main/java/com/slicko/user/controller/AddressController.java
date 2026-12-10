@@ -21,7 +21,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = "Addresses", description = "Delivery addresses for the authenticated customer.")
 @RestController
 @RequestMapping("/api/v1/users/me/addresses")
 public class AddressController {
@@ -37,6 +40,7 @@ public class AddressController {
         return profileService.getOwn(UUID.fromString(auth.getName())).getId();
     }
 
+    @Operation(summary = "List addresses", description = "Authenticated.")
     @GetMapping
     public ResponseEntity<ApiResponse<java.util.List<AddressResponse>>> list(Authentication auth, Pageable pageable) {
         Long cid = customerId(auth);
@@ -45,6 +49,7 @@ public class AddressController {
         return ResponseEntity.ok(ApiResponse.of(mapped.getContent(), mapped.getNumber(), mapped.getSize(), mapped.getTotalElements(), mapped.getTotalPages()));
     }
 
+    @Operation(summary = "Create address", description = "Authenticated.")
     @PostMapping
     public ResponseEntity<ApiResponse<AddressResponse>> create(Authentication auth, @RequestBody CreateAddressRequest req) {
         Long cid = customerId(auth);
@@ -52,6 +57,7 @@ public class AddressController {
         return ResponseEntity.status(201).body(ApiResponse.of(AddressMapper.toResponse(a)));
     }
 
+    @Operation(summary = "Get address", description = "Authenticated.")
     @GetMapping("/{addressId}")
     public ResponseEntity<ApiResponse<AddressResponse>> get(Authentication auth, @PathVariable UUID addressId) {
         Long cid = customerId(auth);
@@ -59,6 +65,7 @@ public class AddressController {
         return ResponseEntity.ok(ApiResponse.of(AddressMapper.toResponse(a)));
     }
 
+    @Operation(summary = "Update address", description = "Authenticated.")
     @PutMapping("/{addressId}")
     public ResponseEntity<ApiResponse<AddressResponse>> update(Authentication auth, @PathVariable UUID addressId, @RequestBody UpdateAddressRequest req) {
         Long cid = customerId(auth);
@@ -66,6 +73,7 @@ public class AddressController {
         return ResponseEntity.ok(ApiResponse.of(AddressMapper.toResponse(a)));
     }
 
+    @Operation(summary = "Delete address", description = "Authenticated.")
     @DeleteMapping("/{addressId}")
     public ResponseEntity<Void> delete(Authentication auth, @PathVariable UUID addressId) {
         Long cid = customerId(auth);
@@ -73,6 +81,7 @@ public class AddressController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Set default address", description = "Authenticated.")
     @PutMapping("/{addressId}/default")
     public ResponseEntity<ApiResponse<AddressResponse>> setDefault(Authentication auth, @PathVariable UUID addressId) {
         Long cid = customerId(auth);

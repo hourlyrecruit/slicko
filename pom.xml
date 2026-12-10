@@ -5,7 +5,7 @@
 
   <!-- ONE parent POM for all modules. Never set versions on Spring Boot/Cloud starters:
        upgrade Boot + Cloud together in one change. Pin the exact Boot patch.
-       Architecture: docs/slicko/01-ARCHITECTURE/technology-stack.md (PD-12 tracks the version decision). -->
+       Architecture: docs/slicko/01-ARCHITECTURE/technology-stack.md (PD-44 tracks the version decision). -->
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
@@ -39,8 +39,8 @@
   </modules>
 
   <properties>
-    <!-- Java 21 LTS: matches the build host JDK and the Docker base image (PD-12, README). -->
-    <java.version>21</java.version>
+    <!-- Java 25 LTS, same as the Docker base image (PD-44). -->
+    <java.version>25</java.version>
     <spring-cloud.version>2025.1.4</spring-cloud.version>
     <springdoc.version>3.0.0</springdoc.version>
   </properties>
@@ -80,6 +80,17 @@
         <plugin>
           <groupId>org.springframework.boot</groupId>
           <artifactId>spring-boot-maven-plugin</artifactId>
+          <configuration>
+            <!-- PostgreSQL 17 rejects the JVM zone name Asia/Calcutta; run in UTC (README s7). -->
+            <jvmArguments>-Duser.timezone=UTC</jvmArguments>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <configuration>
+            <argLine>-Duser.timezone=UTC</argLine>
+          </configuration>
         </plugin>
       </plugins>
     </pluginManagement>
