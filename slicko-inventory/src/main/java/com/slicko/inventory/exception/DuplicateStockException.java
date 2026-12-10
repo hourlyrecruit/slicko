@@ -1,7 +1,7 @@
 
 package com.slicko.inventory.exception;
 
-public class DuplicateStockException extends RuntimeException {
+public class DuplicateStockException extends com.slicko.common.error.ConflictException {
 
     public DuplicateStockException(String message) {
         super(message);

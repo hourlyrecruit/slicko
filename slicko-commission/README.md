@@ -52,4 +52,4 @@ Tests: `mvn -pl slicko-commission -am test`
 
 ## Status
 
-Skeleton: build, configuration, schema and security are in place; business logic is not implemented.
+REST API, Kafka consumers and outbox relay are implemented. See [SWAGGER-TESTING.md](SWAGGER-TESTING.md).

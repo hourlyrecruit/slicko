@@ -1,7 +1,7 @@
 
 package com.slicko.inventory.exception;
 
-public class ReservationNotActiveException extends RuntimeException {
+public class ReservationNotActiveException extends com.slicko.common.error.InvalidStateTransitionException {
 
     public ReservationNotActiveException(String message) {
         super(message);

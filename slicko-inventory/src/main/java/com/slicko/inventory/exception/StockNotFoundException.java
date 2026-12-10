@@ -1,7 +1,7 @@
 
 package com.slicko.inventory.exception;
 
-public class StockNotFoundException extends RuntimeException {
+public class StockNotFoundException extends com.slicko.common.error.NotFoundException {
 
     public StockNotFoundException(String message) {
         super(message);

@@ -17,7 +17,7 @@ Do not assume anything that is not written here.
 | slicko-auth | 8081 | auth_db (PostgreSQL) |
 | slicko-user | 8082 | user_db (PostgreSQL) |
 | slicko-seller | 8083 | seller_db (PostgreSQL) |
-| slicko-kafka-ui | 8090 | Kafka UI |
+| slicko-kafka-ui | 8095 | Kafka UI |
 | PostgreSQL | 5433 (host) | auth_db, user_db, seller_db |
 | Redis | 6379 | rate limit counters |
 | Kafka | 9092 | event bus |

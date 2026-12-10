@@ -1,0 +1,11 @@
+# Swagger testing with only PostgreSQL running: SPRING_PROFILES_ACTIVE=local
+eureka:
+  client:
+    enabled: false
+spring:
+  kafka:
+    listener:
+      auto-startup: false
+slicko:
+  outbox:
+    enabled: false
