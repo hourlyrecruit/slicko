@@ -1,14 +1,16 @@
-
 package com.slicko.inventory.exception;
 
-public class SellerNotEligibleException extends RuntimeException {
+import com.slicko.common.error.ErrorCode;
+import com.slicko.common.error.SlickoException;
+
+public class SellerNotEligibleException extends SlickoException {
 
     public SellerNotEligibleException(String message) {
-        super(message);
+        super(ErrorCode.FORBIDDEN, message);
     }
 
     public SellerNotEligibleException(Long sellerId) {
-        super("Seller is not eligible to manage inventory. Seller ID: "
-            + sellerId);
+        super(ErrorCode.FORBIDDEN,
+            "Seller is not eligible to manage inventory. Seller ID: " + sellerId);
     }
 }

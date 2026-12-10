@@ -1,7 +1,7 @@
 
 package com.slicko.inventory.exception;
 
-public class InsufficientStockException extends RuntimeException {
+public class InsufficientStockException extends com.slicko.common.error.InsufficientStockException {
 
     public InsufficientStockException(String message) {
         super(message);
