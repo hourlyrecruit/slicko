@@ -18,8 +18,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** The caller's own document metadata (F-SELLER-02). */
+@Tag(name = "Seller documents", description = "The caller's own document metadata.")
 @RestController
 @RequestMapping("/api/v1/sellers/me/documents")
 public class SellerDocumentController {
@@ -30,6 +33,7 @@ public class SellerDocumentController {
         this.documentService = documentService;
     }
 
+    @Operation(summary = "Add document", description = "Authenticated.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DocumentResponse> add(@AuthenticationPrincipal Jwt jwt,
@@ -37,11 +41,13 @@ public class SellerDocumentController {
         return ApiResponse.of(documentService.add(SellerApplicationController.subject(jwt), request));
     }
 
+    @Operation(summary = "List documents", description = "Authenticated.")
     @GetMapping
     public ApiResponse<List<DocumentResponse>> list(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.of(documentService.listOwn(SellerApplicationController.subject(jwt)));
     }
 
+    @Operation(summary = "Remove document", description = "Authenticated.")
     @DeleteMapping("/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID documentId) {

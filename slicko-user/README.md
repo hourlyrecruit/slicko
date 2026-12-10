@@ -50,4 +50,8 @@ Tests: `mvn -pl slicko-user -am test`
 
 ## Status
 
-Skeleton: build, configuration, schema and security are in place; business logic is not implemented.
+Implemented: profile read and update, address book with one default address, admin customer list and detail,
+internal profile and address lookups, the `USER_REGISTERED` consumer with deduplication, and the transactional outbox.
+
+`UserIntegrationTest` covers profile, addresses, ownership and admin permissions over HTTP with a mocked JWT
+against PostgreSQL in Testcontainers. `UserKafkaIntegrationTest` covers profile creation from `USER_REGISTERED`.

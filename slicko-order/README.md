@@ -24,13 +24,15 @@
 | Variable | Default | Meaning |
 |---|---|---|
 | `SERVER_PORT` | `8087` | HTTP port |
-| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL location |
-| `DB_USER` / `DB_PASSWORD` | — | Database credentials, from the environment only |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/order_db` | PostgreSQL JDBC URL |
+| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Used when `DB_URL` is unset |
+| `DB_USER` / `DB_PASSWORD` | `postgres` / `postgres` | Database credentials |
 | `KAFKA_BOOTSTRAP` | `localhost:9092` | Kafka bootstrap servers |
 | `JWKS_URI` | `http://localhost:8081/.well-known/jwks.json` | Token validation keys |
-| `slicko.services.catalog-url` | `http://localhost:8084` | Catalog service base URL |
-| `slicko.services.payment-url` | `http://localhost:8088` | Payment service base URL |
-| `SWAGGER_ENABLED` | `true` | OpenAPI document and Swagger UI |
+| `AUTH_SERVICE_URL` / `USER_SERVICE_URL` | localhost service URLs | Auth and address clients |
+| `CATALOG_SERVICE_URL` / `SELLER_SERVICE_URL` | localhost service URLs | Checkout validation clients |
+| `INVENTORY_SERVICE_URL` / `PAYMENT_SERVICE_URL` | localhost service URLs | Checkout saga clients |
+| `SWAGGER_ENABLED` | `false` | OpenAPI document and Swagger UI |
 
 The schema is owned by Flyway (`src/main/resources/db/migration`): `orders`, `seller_orders`, `order_items`, status histories, request tables, `saga_state`, `idempotency_keys`, plus the technical tables.
 
@@ -51,6 +53,9 @@ docker compose --profile kafka --profile core up -d order-service
 
 Tests: `mvn -pl slicko-order -am test`
 
-## Status
+## Implementation status
 
-Skeleton: build, configuration, schema and security are in place; business logic is not implemented.
+The module contains checkout orchestration, idempotency, persisted saga recovery, order read and action
+controllers, state-transition handling, event consumers, and an outbox relay. Production deployment still
+requires environment-specific service credentials, Kafka/PostgreSQL provisioning, and end-to-end testing against
+the contracts in the service documentation.

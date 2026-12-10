@@ -15,8 +15,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Seller-facing application endpoints (F-SELLER-01, F-SELLER-05). */
+@Tag(name = "Seller applications", description = "Apply to become a seller and withdraw an application.")
 @RestController
 @RequestMapping("/api/v1/sellers")
 public class SellerApplicationController {
@@ -27,6 +30,7 @@ public class SellerApplicationController {
         this.applicationService = applicationService;
     }
 
+    @Operation(summary = "Apply", description = "Authenticated. Submits a seller application.")
     @PostMapping("/apply")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SubmitApplicationResponse> apply(@AuthenticationPrincipal Jwt jwt,
@@ -34,6 +38,7 @@ public class SellerApplicationController {
         return ApiResponse.of(applicationService.apply(subject(jwt), request));
     }
 
+    @Operation(summary = "Withdraw application", description = "Authenticated. Withdraws the pending application.")
     @PostMapping("/me/application/withdraw")
     public ApiResponse<ApplicationResponse> withdraw(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.of(applicationService.withdraw(subject(jwt)));

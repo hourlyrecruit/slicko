@@ -4,6 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -38,6 +41,28 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> denied(AccessDeniedException ex, HttpServletRequest req) {
         return build(ErrorCode.FORBIDDEN, "Access denied", req, List.of());
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ResponseEntity<ApiError> notFound(Exception ex, HttpServletRequest req) {
+        String msg = (ex.getMessage() == null || ex.getMessage().isBlank()) ? "Resource not found" : ex.getMessage();
+        return build(ErrorCode.NOT_FOUND, msg, req, List.of());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ApiError> badArg(IllegalArgumentException ex, HttpServletRequest req) {
+        String msg = (ex.getMessage() == null || ex.getMessage().isBlank()) ? "Invalid argument" : ex.getMessage();
+        return build(ErrorCode.VALIDATION_FAILED, msg, req, List.of());
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    ResponseEntity<ApiError> badParam(Exception ex, HttpServletRequest req) {
+        return build(ErrorCode.VALIDATION_FAILED, "Invalid request parameter", req, List.of());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiError> methodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletRequest req) {
+        return build(ErrorCode.VALIDATION_FAILED, "HTTP method not supported", req, List.of());
     }
 
     @ExceptionHandler(Exception.class)

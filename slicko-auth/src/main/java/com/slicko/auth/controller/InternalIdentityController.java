@@ -5,6 +5,8 @@ import com.slicko.auth.dto.response.IdentityResponse;
 import com.slicko.auth.service.IdentityQueryService;
 import com.slicko.auth.service.RoleService;
 import com.slicko.common.error.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Internal identity", description = "Service-to-service identity and role grant. Requires X-Caller-Service.")
 @RestController
 @RequestMapping("/internal/v1/auth")
 public class InternalIdentityController {
@@ -36,6 +39,7 @@ public class InternalIdentityController {
         }
     }
 
+    @Operation(summary = "Get identity", description = "Internal. Returns roles and permissions for a user.")
     @GetMapping("/users/{userId}")
     public ResponseEntity<ApiResponse<IdentityResponse>> identity(@PathVariable UUID userId,
                                                                   @RequestHeader(value = "X-Caller-Service", required = false) String caller) {
@@ -43,6 +47,7 @@ public class InternalIdentityController {
         return ResponseEntity.ok(ApiResponse.of(identityQueryService.getIdentity(userId)));
     }
 
+    @Operation(summary = "Grant role", description = "Internal. Grants a role to a user.")
     @PostMapping("/users/{userId}/roles/grant")
     public ResponseEntity<Void> grant(@PathVariable UUID userId, @Valid @RequestBody GrantRoleRequest req,
                                      @RequestHeader(value = "X-Caller-Service", required = false) String caller) {

@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = "Internal users", description = "Service-to-service user and address lookup. Requires X-Caller-Service.")
 @RestController
 @RequestMapping("/internal/v1/users")
 public class InternalUserController {
@@ -26,6 +29,7 @@ public class InternalUserController {
         this.addressService = addressService;
     }
 
+    @Operation(summary = "Get profile", description = "Internal.")
     @GetMapping("/{authUserId}")
     public ResponseEntity<ApiResponse<InternalProfileResponse>> profile(@PathVariable UUID authUserId) {
         CustomerProfile p = profileService.getOwn(authUserId); // may throw 404
@@ -34,6 +38,7 @@ public class InternalUserController {
         return ResponseEntity.ok(ApiResponse.of(res));
     }
 
+    @Operation(summary = "Get address", description = "Internal.")
     @GetMapping("/{authUserId}/addresses/{addressId}")
     public ResponseEntity<ApiResponse<InternalAddressResponse>> address(Authentication auth, @PathVariable UUID authUserId, @PathVariable UUID addressId) {
         if (auth == null || !authUserId.toString().equals(auth.getName())) {

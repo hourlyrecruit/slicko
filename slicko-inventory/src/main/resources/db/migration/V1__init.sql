@@ -1,61 +1,63 @@
--- inventory_db - baseline schema for slicko-inventory (derived from PDF s18). Expand/contract migrations only; never edit an applied file.
+-- inventory_db - baseline schema for slicko-inventory
 CREATE TABLE inventory (
   id BIGSERIAL PRIMARY KEY,
-  sku VARCHAR(50) NOT NULL,                      -- no FK to catalog_db
-  warehouse_id INT NOT NULL DEFAULT 1,           -- Future multi-warehouse
-  on_hand INT NOT NULL DEFAULT 0,
-  reserved INT NOT NULL DEFAULT 0,
+  product_id BIGINT NOT NULL,
+  seller_id BIGINT NOT NULL,
+  sku VARCHAR(100) NOT NULL,
+  total_quantity INT NOT NULL DEFAULT 0,
+  reserved_quantity INT NOT NULL DEFAULT 0,
+  available_quantity INT NOT NULL DEFAULT 0,
   low_stock_threshold INT NOT NULL DEFAULT 5,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
   version BIGINT NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT uq_inventory_sku_wh UNIQUE (sku, warehouse_id),
-  CONSTRAINT chk_on_hand CHECK (on_hand >= 0),
-  CONSTRAINT chk_reserved CHECK (reserved >= 0 AND reserved <= on_hand)
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT uk_inventory_product_seller UNIQUE (product_id, seller_id)
 );
+CREATE INDEX idx_inventory_product_id ON inventory (product_id);
+CREATE INDEX idx_inventory_seller_id ON inventory (seller_id);
+
 CREATE TABLE inventory_reservations (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id BIGSERIAL PRIMARY KEY,
   inventory_id BIGINT NOT NULL REFERENCES inventory(id),
-  order_id UUID NOT NULL,
-  sku VARCHAR(50) NOT NULL,
+  order_id BIGINT NOT NULL,
   quantity INT NOT NULL CHECK (quantity > 0),
-  status VARCHAR(12) NOT NULL,                   -- RESERVED, COMMITTED, RELEASED, EXPIRED
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT uq_reservation_order_sku UNIQUE (order_id, sku)
+  status VARCHAR(30) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_reservation_order ON inventory_reservations (order_id);
-CREATE INDEX idx_reservation_expiry ON inventory_reservations (expires_at) WHERE status = 'RESERVED';
+CREATE INDEX idx_reservation_order_id ON inventory_reservations (order_id);
+CREATE INDEX idx_reservation_status ON inventory_reservations (status);
+CREATE INDEX idx_reservation_expiry ON inventory_reservations (expires_at);
+
 CREATE TABLE stock_movements (
   id BIGSERIAL PRIMARY KEY,
-  sku VARCHAR(50) NOT NULL,
-  type VARCHAR(12) NOT NULL,                     -- RECEIVE, ADJUST, RESERVE, RELEASE, DEDUCT, RETURN
-  quantity INT NOT NULL,                         -- signed
-  reference_type VARCHAR(20), reference_id VARCHAR(64),
-  reason VARCHAR(200), actor VARCHAR(64),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  inventory_id BIGINT NOT NULL REFERENCES inventory(id),
+  movement_type VARCHAR(30) NOT NULL,
+  quantity INT NOT NULL,
+  reference_id VARCHAR(255),
+  reason_code VARCHAR(50),
+  description VARCHAR(500),
+  created_by BIGINT,
+  created_at TIMESTAMP NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_movements_sku ON stock_movements (sku, created_at);
--- Atomic reserve (PDF s24) - the ONLY way to reserve:
---   UPDATE inventory SET reserved = reserved + :qty, version = version + 1
---   WHERE sku = :sku AND (on_hand - reserved) >= :qty;   -- rows=1 ok, rows=0 -> INVENTORY_REJECTED
+CREATE INDEX idx_movement_inventory_id ON stock_movements (inventory_id);
+CREATE INDEX idx_movement_reference_id ON stock_movements (reference_id);
+CREATE INDEX idx_movement_created_at ON stock_movements (created_at);
 
--- Transactional outbox (PDF s28): business change + event row in ONE transaction; relay publishes.
-CREATE TABLE outbox_events (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  aggregate_id VARCHAR(64) NOT NULL,
-  topic VARCHAR(100) NOT NULL,
-  event_key VARCHAR(100) NOT NULL,
-  event_type VARCHAR(60) NOT NULL,
-  payload JSONB NOT NULL,
-  headers JSONB,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  published_at TIMESTAMPTZ
+CREATE TABLE inventory_outbox_events (
+  id BIGSERIAL PRIMARY KEY,
+  event_id VARCHAR(100) NOT NULL UNIQUE,
+  topic VARCHAR(150) NOT NULL,
+  event_key VARCHAR(200),
+  event_type VARCHAR(100) NOT NULL,
+  payload TEXT NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+  attempts INT NOT NULL DEFAULT 0,
+  next_attempt_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  published_at TIMESTAMP,
+  last_error TEXT
 );
-CREATE INDEX idx_outbox_unpublished ON outbox_events (created_at) WHERE published_at IS NULL;
-
--- Idempotent consumers (PDF s28): handler + this insert in ONE DB transaction.
-CREATE TABLE processed_events (
-  event_id UUID PRIMARY KEY,
-  consumer VARCHAR(100) NOT NULL,
-  processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+CREATE INDEX idx_outbox_status_created ON inventory_outbox_events (status, created_at);

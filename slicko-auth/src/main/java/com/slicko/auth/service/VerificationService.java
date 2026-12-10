@@ -18,12 +18,14 @@ public class VerificationService {
     private final UserRepository userRepository;
     private final VerificationTokenRepository tokenRepository;
     private final OutboxService outboxService;
+    private final EmailService emailService;
 
     public VerificationService(UserRepository userRepository, VerificationTokenRepository tokenRepository,
-                               OutboxService outboxService) {
+                               OutboxService outboxService, EmailService emailService) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.outboxService = outboxService;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -46,10 +48,17 @@ public class VerificationService {
         outboxService.publishEmailVerified(user.getId(), user.getEmail());
     }
 
-    @Transactional
     public void resend(UUID userId) {
+        IssuedToken issued = issueVerificationToken(userId);
+        if (issued != null) {
+            emailService.sendEmailVerification(issued.email(), issued.rawToken());
+        }
+    }
+
+    @Transactional
+    public IssuedToken issueVerificationToken(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow();
-        if (user.isEmailVerified()) return;
+        if (user.isEmailVerified()) return null;
         String raw = UUID.randomUUID().toString();
         VerificationToken t = new VerificationToken();
         t.setUserId(user.getId());
@@ -57,6 +66,8 @@ public class VerificationService {
         t.setTokenHash(TokenHasher.sha256(raw));
         t.setExpiresAt(OffsetDateTime.now().plusHours(24));
         tokenRepository.save(t);
-        System.out.println("VERIFY_EMAIL_TOKEN for " + user.getEmail() + ": " + raw);
+        return new IssuedToken(user.getEmail(), raw);
     }
+
+    public record IssuedToken(String email, String rawToken) {}
 }

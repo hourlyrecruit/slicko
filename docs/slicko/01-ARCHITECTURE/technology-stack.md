@@ -38,13 +38,13 @@ Deployment and cloud infrastructure are excluded from this phase. Nothing in thi
 
 ## 2. Backend implementation stack
 
-Versions below are `Proposed` for the foundation spike and must be recorded as ADR-007 (PD-34). Teams must not start Stage 1 on unrecorded versions.
+Versions below are `Proposed` for the foundation spike and must be recorded as ADR-007 (PD-44). Teams must not start Stage 1 on unrecorded versions.
 
 | Concern | Recommended choice | Notes |
 |---|---|---|
-| JDK | Java 21 (LTS) | Records, sealed types, pattern matching used sparingly |
-| Framework | Spring Boot 3.3.x | Requires Java 17+ |
-| Cloud | Spring Cloud 2023.0.x | Gateway, OpenFeign, CircuitBreaker |
+| JDK | Java 25 (LTS) | Records, sealed types, pattern matching used sparingly |
+| Framework | Spring Boot 4.0.9 | Requires Java 17+ |
+| Cloud | Spring Cloud 2025.1.4 | Gateway, OpenFeign, CircuitBreaker |
 | Build | Maven, one `pom.xml` per service | Independent builds; no shared parent beyond a BOM `Proposed` |
 | Web | `spring-boot-starter-web` | Servlet stack; blocking is adequate for MVP scale |
 | Persistence | Spring Data JPA + Hibernate; `JdbcTemplate` for conditional stock SQL | Explicit native queries for `UPDATE ... WHERE available >= :qty` |
@@ -161,9 +161,9 @@ This documentation package lives under `docs/slicko/`. No application source exi
 
 | ID | Question | Current assumption | Status |
 |---|---|---|---|
-| PD-12 | Exact Java, Spring Boot and Spring Cloud versions | Java 21, Boot 3.3.x, Cloud 2023.0.x | `Open – Proposed` |
+| PD-44 | Exact Java, Spring Boot and Spring Cloud versions | Java 25, Boot 4.0.9, Cloud 2025.1.4 | `Open – Proposed` |
 | PD-31 | One Angular workspace or three applications | One workspace, three applications | `Open – Proposed` |
-| PD-34 | Whether a config server and service registry are used | Not used; static configuration and direct URLs | `Open – Proposed` |
+| PD-34 | Whether a config server and service registry are used | Netflix Eureka registry (`slicko-eureka`, port 8761); no config server; gateway routes use `lb://SERVICE-ID` | `Confirmed` |
 | PD-35 | Object storage provider | Provider-neutral S3-compatible client | `Pending Decision` |
 | PD-36 | Search: PostgreSQL vs dedicated engine | PostgreSQL full-text + trigram | `Open – Proposed` |
 | PD-37 | Redis cache keys and TTLs | Short TTL catalogue hints only | `Open – Proposed` |

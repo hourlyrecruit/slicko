@@ -1,32 +1,49 @@
 package com.slicko.order.config;
 
 import com.slicko.common.security.SlickoJwtConverter;
+import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Every service re-validates the JWT (PDF s22.2: Gateway-only is NOT enough).
- * Use @PreAuthorize("hasAuthority('perm')") on methods + ownership checks (resource.userId == jwt.sub) in the service layer.
- * Public endpoints for this service are listed explicitly below; everything else requires authentication.
- * Swagger/OpenAPI must be disabled or protected in production.
- */
 @Configuration
-@EnableMethodSecurity
 public class SecurityConfig {
+
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(c -> c.disable())
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a
-                .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus",
-                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .anyRequest().authenticated())
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())));
-        return http.build();
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        SlickoSecurityExceptionHandler handler = new SlickoSecurityExceptionHandler();
+        return http
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(
+                    "/actuator/health",
+                    "/actuator/info",
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html"
+                ).permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/checkout").hasRole("CUSTOMER")
+                .requestMatchers("/api/v1/orders/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/v1/seller-orders/**").hasRole("SELLER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/admin/**").hasAuthority("order.read.all")
+                .requestMatchers(HttpMethod.POST, "/api/v1/admin/**").hasAuthority("order.cancel.any")
+                .requestMatchers("/internal/v1/**").authenticated()
+                .anyRequest().authenticated()
+            )
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(new SlickoJwtConverter())))
+            .exceptionHandling(e -> {
+                e.authenticationEntryPoint(handler);
+                e.accessDeniedHandler(handler);
+            })
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
+            .build();
     }
 }

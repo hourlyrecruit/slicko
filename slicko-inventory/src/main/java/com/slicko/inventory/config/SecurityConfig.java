@@ -1,3 +1,4 @@
+
 package com.slicko.inventory.config;
 
 import com.slicko.common.security.SlickoJwtConverter;
@@ -9,24 +10,50 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Every service re-validates the JWT (PDF s22.2: Gateway-only is NOT enough).
- * Use @PreAuthorize("hasAuthority('perm')") on methods + ownership checks (resource.userId == jwt.sub) in the service layer.
- * Public endpoints for this service are listed explicitly below; everything else requires authentication.
- * Swagger/OpenAPI must be disabled or protected in production.
- */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(c -> c.disable())
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a
-                .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus",
-                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .anyRequest().authenticated())
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())));
+    public SecurityFilterChain filterChain(HttpSecurity http)
+        throws Exception {
+
+        http
+            .csrf(csrf -> csrf.disable())
+
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+
+            .authorizeHttpRequests(auth -> auth
+
+                // Public health and monitoring endpoints
+                .requestMatchers(
+                    "/actuator/health/**",
+                    "/actuator/info",
+                    "/actuator/prometheus"
+                ).permitAll()
+
+                // Swagger and OpenAPI endpoints
+                .requestMatchers(
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html"
+                ).permitAll()
+
+                // All remaining endpoints require authentication
+                .anyRequest().authenticated()
+            )
+
+            // Validate JWT in Inventory Service
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(jwt -> jwt
+                    .jwtAuthenticationConverter(
+                        new SlickoJwtConverter()
+                    )
+                )
+            );
+
         return http.build();
     }
 }

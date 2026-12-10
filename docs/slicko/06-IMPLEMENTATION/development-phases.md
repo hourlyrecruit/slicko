@@ -56,7 +56,7 @@
 | Event envelope | Envelope and topic naming frozen |
 | API conventions | Versioning, pagination, idempotency, headers frozen |
 | Pending decisions | Each PD-xx assigned an owner and a target decision date |
-| Architecture decisions | ADR-001 to ADR-009 recorded, including versions (PD-12/34) |
+| Architecture decisions | ADR-001 to ADR-009 recorded, including versions (PD-44) |
 | Seed data | Categories, attributes, commission rules and shipping charge values approved (PD-43) |
 
 **Prerequisites:** this documentation package reviewed by all service owners.
