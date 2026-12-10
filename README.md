@@ -3,8 +3,8 @@
 Eleven Spring Boot microservices behind a single API Gateway, an Angular front end, Kafka for asynchronous
 communication, and one PostgreSQL database per service.
 
-This repository currently contains the **platform skeleton**: build, configuration, schemas and security.
-Business logic is not implemented yet. The behaviour to build is specified in [`docs/slicko/`](docs/slicko/README.md).
+Three business services are implemented: **auth**, **user** and **seller**. The other eight are skeletons:
+build, configuration, schema and security only. The behaviour to build is specified in [`docs/slicko/`](docs/slicko/README.md).
 
 ---
 
@@ -26,7 +26,7 @@ Business logic is not implemented yet. The behaviour to build is specified in [`
 | Layer | Technology |
 |---|---|
 | Front end | Angular + TypeScript (not yet present in this repository) |
-| Back end | Java 21, Spring Boot 4.0.9 |
+| Back end | Java 25, Spring Boot 4.0.9 |
 | Cloud | Spring Cloud 2025.1.4 (Gateway, OpenFeign, CircuitBreaker, Netflix Eureka) |
 | Gateway | Spring Cloud Gateway (WebFlux) |
 | Messaging | Apache Kafka (KRaft locally) |
@@ -63,10 +63,14 @@ it holds no data, owns no business rules, and is not counted among the eleven ab
 `slicko-common` is a library, not a service: error body, correlation filter, event envelope,
 topic and event-type names, JWT converter. No entities, no DTOs, no repositories, no business logic.
 
+### Service registry
+
+`slicko-eureka` (port 8761) is infrastructure, like the gateway: it holds no data and no business
+rules. Every service registers there, and the gateway routes to `lb://<service-name>`. Start it first.
+
 ### Not part of this architecture
 
-There is **no service registry** (Eureka was removed; routes use static URLs — PD-34), and no AI,
-promotion, reporting or review service. Those are out of MVP scope and must not be added.
+There is no AI, promotion, reporting or review service. Those are out of MVP scope and must not be added.
 
 ## 4. Repository layout
 
@@ -112,12 +116,12 @@ src/test/java/com/slicko/<service>/
 
 | Tool | Version | Check |
 |---|---|---|
-| JDK | 21 (LTS) | `java -version` |
+| JDK | 25 (LTS) | `java -version` |
 | Maven | 3.9+ | `mvn -v` |
 | Docker + Compose | current | `docker compose version` |
 | Node.js | 20+ (front end only) | `node -v` |
 
-`JAVA_HOME` must point at a JDK 21 installation; the build targets Java 21 and the Docker images use `eclipse-temurin:21`.
+`JAVA_HOME` must point at a JDK 25 installation. The build targets Java 25, and the Docker images use `eclipse-temurin:25`.
 
 ## 6. Build
 
@@ -159,7 +163,17 @@ mvn -pl slicko-auth spring-boot:run
 java -jar slicko-auth/target/slicko-auth-0.1.0-SNAPSHOT.jar
 ```
 
-Start order: `auth` → `user` → `seller` → `catalog` → `inventory` → `cart` → `order` → `payment` → `commission` → `shipping` → `notification` → `gateway`.
+### Local settings
+
+Every service reads the repo `.env` on start. The import is optional, so Docker is not affected.
+Keep `DB_PORT` equal to `DB_HOST_PORT`. If a local PostgreSQL already owns `5432`, set both to `5433`.
+
+`java -jar` must run in UTC, because PostgreSQL 17 rejects the zone name `Asia/Calcutta`:
+`JAVA_TOOL_OPTIONS="-Duser.timezone=UTC" java -jar ...`. `mvn spring-boot:run` sets this itself.
+
+Step by step in IntelliJ: [RUN-IN-INTELLIJ.md](RUN-IN-INTELLIJ.md).
+
+Start order: `eureka` → `auth` → `user` → `seller` → `catalog` → `inventory` → `cart` → `order` → `payment` → `commission` → `shipping` → `notification` → `gateway`.
 
 ### The whole backend in Docker
 
@@ -249,5 +263,6 @@ Razorpay, and storage/email. Secrets belong in a managed secret store in any dep
 
 ## 15. Status
 
-Skeleton complete: modules, build, configuration, schemas, security and local stack.
-Business logic, Angular portals and deployment are not part of this stage.
+Implemented: `slicko-auth`, `slicko-user` and `slicko-seller`, plus the gateway, Eureka and the local stack.
+Skeleton only: catalog, inventory, cart, order, payment, commission, shipping and notification.
+Angular portals and deployment are not part of this stage.

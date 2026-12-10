@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: slicko-gateway
+  config:
+    # Local settings from the repo .env (optional; works from the root or a module folder).
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   data:
     redis:
       host: ${REDIS_HOST:localhost}

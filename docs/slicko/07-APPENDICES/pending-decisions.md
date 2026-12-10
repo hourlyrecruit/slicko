@@ -95,7 +95,7 @@
 
 | Item | Current understanding | Status | Decision required |
 |---|---|---|---|
-| PD-34 Java/Spring versions | Java 21, Spring Boot 3.3.x, Spring Cloud 2023.0.x proposed | `Open – Proposed` | Validate in the foundation spike and record as ADR-007 |
+| PD-44 Java/Spring versions | Java 25, Spring Boot 4.0.9, Spring Cloud 2025.1.4 proposed | `Open – Proposed` | Validate in the foundation spike and record as ADR-007 |
 | PD-35 Object storage | Provider not chosen; only storage keys are stored in databases | `Pending Decision` | Which object store for product and seller media, and what are the size/type limits? |
 | PD-36 Search implementation | PostgreSQL full-text and trigram indexes for MVP scale | `Open – Proposed` | Confirm that no dedicated search engine is required at launch |
 | PD-37 Redis scope | Cache and rate limiting only; never a source of truth for stock | `Open – Proposed` | Confirm the cache keys that are acceptable and the rate-limit values per route |
