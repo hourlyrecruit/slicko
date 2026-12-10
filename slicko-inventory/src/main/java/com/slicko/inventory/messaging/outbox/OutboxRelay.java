@@ -25,14 +25,14 @@ public class OutboxRelay {
     private static final int MAX_ATTEMPTS = 10;
 
     private final OutboxRepository outboxRepository;
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Value("${slicko.inventory.outbox.retry-delay-seconds:30}")
     private long retryDelaySeconds;
 
     public OutboxRelay(
         OutboxRepository outboxRepository,
-        KafkaTemplate<String, String> kafkaTemplate) {
+        KafkaTemplate<String, Object> kafkaTemplate) {
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplate;
     }
