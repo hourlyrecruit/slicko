@@ -1,35 +1,92 @@
+
 package com.slicko.catalog.config;
 
-import com.slicko.common.security.SlickoJwtConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Every service re-validates the JWT (PDF s22.2: Gateway-only is NOT enough).
- * Use @PreAuthorize("hasAuthority('perm')") on methods + ownership checks (resource.userId == jwt.sub) in the service layer.
- * Public endpoints for this service are listed explicitly below; everything else requires authentication.
- * Swagger/OpenAPI must be disabled or protected in production.
- */
 @Configuration
-@EnableMethodSecurity
 public class SecurityConfig {
+
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(c -> c.disable())
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a
-                .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus",
-                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/products/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/categories/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/brands/**").permitAll()
-                .anyRequest().authenticated())
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())));
-        return http.build();
+    public SecurityFilterChain securityFilterChain(
+        HttpSecurity http) throws Exception {
+
+        return http
+
+            // REST API does not use browser sessions.
+            .csrf(AbstractHttpConfigurer::disable)
+
+            // Stateless JWT authentication.
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+
+            // API authorization rules.
+            .authorizeHttpRequests(auth -> auth
+
+                // Swagger and API documentation.
+                .requestMatchers(
+                    "/swagger-ui/**",
+                    "/swagger-ui.html",
+                    "/v3/api-docs/**"
+                ).permitAll()
+
+                // Health check.
+                .requestMatchers(
+                    "/actuator/health",
+                    "/error"
+                ).permitAll()
+
+                // Public product browsing APIs.
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/products",
+                    "/api/v1/products/*",
+                    "/api/v1/products/slug/*",
+                    "/api/v1/products/search",
+                    "/api/v1/categories",
+                    "/api/v1/categories/**",
+                    "/api/v1/brands",
+                    "/api/v1/brands/**"
+                ).permitAll()
+
+                // Admin product moderation.
+                .requestMatchers("/api/v1/admin/products/**")
+                .hasAuthority("product.moderate")
+
+                // Admin category and brand management.
+                .requestMatchers(
+                    "/api/v1/admin/categories/**",
+                    "/api/v1/admin/brands/**"
+                ).hasAuthority("catalog.manage")
+
+                // Internal service-to-service APIs.
+                .requestMatchers("/internal/v1/**")
+                .hasAuthority("SCOPE_catalog.internal")
+
+                // Seller APIs require authentication.
+                .requestMatchers("/api/v1/seller/**")
+                .authenticated()
+
+                // Every other API requires authentication.
+                .anyRequest().authenticated()
+            )
+
+            // JWT authentication.
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(Customizer.withDefaults())
+            )
+
+            // Disable HTTP Basic and form login.
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
+
+            .build();
     }
 }
