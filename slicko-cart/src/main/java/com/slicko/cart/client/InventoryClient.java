@@ -1,12 +1,22 @@
 package com.slicko.cart.client;
 
-import org.springframework.cloud.openfeign.FeignClient;
+import com.slicko.common.error.ApiResponse;
 
-/**
- * Typed REST client to slicko-inventory for availability hints. Resolved by static URL (PD-34).
- * TODO: declare methods per the inventory service's API contract.
- * A cart is never blocked by an inventory outage: degrade to "availability unknown".
- */
-@FeignClient(name = "slicko-inventory", url = "${slicko.services.inventory-url:http://localhost:8085}")
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
+
+@FeignClient(
+    name = "slicko-inventory",
+    url = "${slicko.services.inventory-url:http://localhost:8085}"
+)
 public interface InventoryClient {
+
+    @GetMapping("/internal/v1/inventory/availability")
+    ApiResponse<List<InventoryAvailabilityResponse>> getAvailability(
+        @RequestParam("skus") String skus
+    );
+
 }
