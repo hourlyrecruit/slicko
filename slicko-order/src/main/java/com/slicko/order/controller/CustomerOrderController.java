@@ -7,12 +7,11 @@ import com.slicko.order.entity.*;
 import com.slicko.order.enums.*;
 import com.slicko.order.exception.ResourceNotFoundException;
 import com.slicko.order.exception.OrderServiceException;
-import com.slicko.order.exception.ErrorCode;
+import com.slicko.common.error.ErrorCode;
 import com.slicko.order.repository.*;
 import com.slicko.order.service.OrderViewMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -95,7 +94,7 @@ public class CustomerOrderController {
                 && target.getStatus() != SellerOrderStatus.PROCESSING
                 && target.getStatus() != SellerOrderStatus.CREATED) {
                 throw new OrderServiceException(ErrorCode.INVALID_STATE_TRANSITION,
-                    "Cancellation is not allowed", HttpStatus.CONFLICT);
+                    "Cancellation is not allowed");
             }
             target.setStatus(SellerOrderStatus.CANCELLED);
             target.setCancelledAt(Instant.now());
@@ -140,17 +139,17 @@ public class CustomerOrderController {
             .filter(item1 -> item1.getOrder().getId().equals(order.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Order item not found"));
         if (item.getQuantity() < request.quantity()) {
-            throw new OrderServiceException(ErrorCode.CHECKOUT_VALIDATION_FAILED,
-                "Return quantity exceeds ordered quantity", HttpStatus.UNPROCESSABLE_ENTITY);
+            throw new OrderServiceException(ErrorCode.VALIDATION_FAILED,
+                "Return quantity exceeds ordered quantity");
         }
         if (returnRepository.existsByOrderItem_IdAndStatusIn(item.getId(),
             List.of(ReturnStatus.REQUESTED, ReturnStatus.APPROVED, ReturnStatus.PICKUP_SCHEDULED))) {
             throw new OrderServiceException(ErrorCode.CONFLICT,
-                "A return has already been requested", HttpStatus.CONFLICT);
+                "A return has already been requested");
         }
         if (item.getSellerOrder().getStatus() != SellerOrderStatus.DELIVERED) {
             throw new OrderServiceException(ErrorCode.INVALID_STATE_TRANSITION,
-                "Item is not delivered", HttpStatus.CONFLICT);
+                "Item is not delivered");
         }
 
         com.slicko.order.entity.ReturnRequest entity =

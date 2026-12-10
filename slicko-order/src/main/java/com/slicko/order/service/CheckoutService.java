@@ -8,7 +8,7 @@ import com.slicko.order.dto.response.CheckoutResponse;
 import com.slicko.order.entity.*;
 import com.slicko.order.enums.*;
 import com.slicko.order.exception.CheckoutException;
-import com.slicko.order.exception.ErrorCode;
+import com.slicko.common.error.ErrorCode;
 import com.slicko.order.exception.OrderServiceException;
 import com.slicko.order.client.CatalogClient;
 import com.slicko.order.client.UserClient;
@@ -18,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
@@ -85,9 +84,8 @@ public class CheckoutService {
         if (data == null || data.isMissingNode() || lines == null || !lines.isArray()
             || lines.size() != request.lines().size() || !data.path("valid").asBoolean(false)) {
             throw new OrderServiceException(
-                ErrorCode.CHECKOUT_VALIDATION_FAILED,
-                "One or more checkout lines are invalid",
-                HttpStatus.UNPROCESSABLE_ENTITY
+                ErrorCode.VALIDATION_FAILED,
+                "One or more checkout lines are invalid"
             );
         }
 
@@ -138,9 +136,8 @@ public class CheckoutService {
             }
             if (!entry.path("eligible").asBoolean(false)) {
                 throw new OrderServiceException(
-                    ErrorCode.SELLER_NOT_ELIGIBLE,
-                    "One or more sellers are not eligible",
-                    HttpStatus.UNPROCESSABLE_ENTITY
+                    ErrorCode.VALIDATION_FAILED,
+                    "One or more sellers are not eligible"
                 );
             }
         }
@@ -227,9 +224,8 @@ public class CheckoutService {
             long unitPrice = snapshot.path("unitPricePaise").asLong(0L);
             if (unitPrice <= 0) {
                 throw new OrderServiceException(
-                    ErrorCode.CHECKOUT_VALIDATION_FAILED,
-                    "Catalog returned an invalid price",
-                    HttpStatus.UNPROCESSABLE_ENTITY
+                    ErrorCode.VALIDATION_FAILED,
+                    "Catalog returned an invalid price"
                 );
             }
             int quantity = checkoutLine.quantity();
@@ -426,17 +422,15 @@ public class CheckoutService {
 
     private OrderServiceException invalidCatalogResponse() {
         return new OrderServiceException(
-            ErrorCode.CHECKOUT_VALIDATION_FAILED,
-            "Catalog returned invalid checkout data",
-            HttpStatus.UNPROCESSABLE_ENTITY
+            ErrorCode.VALIDATION_FAILED,
+            "Catalog returned invalid checkout data"
         );
     }
 
     private OrderServiceException invalidDownstreamResponse(String message) {
         return new OrderServiceException(
-            ErrorCode.DOWNSTREAM_SERVICE_UNAVAILABLE,
-            message,
-            HttpStatus.SERVICE_UNAVAILABLE
+            ErrorCode.UPSTREAM_UNAVAILABLE,
+            message
         );
     }
 

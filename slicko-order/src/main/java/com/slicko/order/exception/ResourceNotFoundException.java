@@ -1,14 +1,10 @@
 package com.slicko.order.exception;
 
-import org.springframework.http.HttpStatus;
+import com.slicko.common.error.ErrorCode;
 
 public class ResourceNotFoundException extends OrderServiceException {
 
     public ResourceNotFoundException(String message) {
-        super(
-            ErrorCode.RESOURCE_NOT_FOUND,
-            message,
-            HttpStatus.NOT_FOUND
-        );
+        super(ErrorCode.NOT_FOUND, message);
     }
 }

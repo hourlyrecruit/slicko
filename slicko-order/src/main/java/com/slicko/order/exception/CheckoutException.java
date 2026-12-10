@@ -1,56 +1,36 @@
 package com.slicko.order.exception;
 
-import org.springframework.http.HttpStatus;
+import com.slicko.common.error.ErrorCode;
 
 public class CheckoutException extends OrderServiceException {
 
-    public CheckoutException(
-        ErrorCode errorCode,
-        String message,
-        HttpStatus status
-    ) {
-        super(errorCode, message, status);
+    public CheckoutException(ErrorCode errorCode, String message) {
+        super(errorCode, message);
     }
 
     public static CheckoutException validation(String message) {
-        return new CheckoutException(
-            ErrorCode.CHECKOUT_VALIDATION_FAILED,
-            message,
-            HttpStatus.UNPROCESSABLE_ENTITY
-        );
+        return new CheckoutException(ErrorCode.VALIDATION_FAILED, message);
     }
 
     public static CheckoutException sellerNotEligible(String message) {
-        return new CheckoutException(
-            ErrorCode.SELLER_NOT_ELIGIBLE,
-            message,
-            HttpStatus.UNPROCESSABLE_ENTITY
-        );
+        return new CheckoutException(ErrorCode.VALIDATION_FAILED, message);
     }
 
     public static CheckoutException insufficientStock(String message) {
-        return new CheckoutException(
-            ErrorCode.INSUFFICIENT_STOCK,
-            message,
-            HttpStatus.CONFLICT
-        );
+        return new CheckoutException(ErrorCode.INSUFFICIENT_STOCK, message);
     }
 
     public static CheckoutException idempotencyConflict() {
         return new CheckoutException(
-            ErrorCode.IDEMPOTENCY_KEY_REUSED,
-            "Idempotency key was already used with a different request",
-            HttpStatus.CONFLICT
+            ErrorCode.CONFLICT,
+            "Idempotency key was already used with a different request"
         );
     }
 
-    public static CheckoutException dependencyUnavailable(
-        String serviceName
-    ) {
+    public static CheckoutException dependencyUnavailable(String serviceName) {
         return new CheckoutException(
-            ErrorCode.DOWNSTREAM_SERVICE_UNAVAILABLE,
-            serviceName + " service is currently unavailable",
-            HttpStatus.SERVICE_UNAVAILABLE
+            ErrorCode.UPSTREAM_UNAVAILABLE,
+            serviceName + " service is currently unavailable"
         );
     }
 }

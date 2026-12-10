@@ -7,12 +7,11 @@ import com.slicko.order.entity.Order;
 import com.slicko.order.entity.SellerOrder;
 import com.slicko.order.exception.ResourceNotFoundException;
 import com.slicko.order.exception.OrderServiceException;
-import com.slicko.order.exception.ErrorCode;
+import com.slicko.common.error.ErrorCode;
 import com.slicko.order.repository.OrderRepository;
 import com.slicko.order.repository.SellerOrderRepository;
 import com.slicko.order.repository.OrderItemRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -34,8 +33,8 @@ public class InternalOrderController {
             .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         if (order.getStatus() != com.slicko.order.enums.OrderStatus.PAYMENT_PENDING
             && order.getStatus() != com.slicko.order.enums.OrderStatus.INVENTORY_RESERVED) {
-            throw new OrderServiceException(ErrorCode.ORDER_NOT_PAYABLE,
-                "Order is not payable", HttpStatus.CONFLICT);
+            throw new OrderServiceException(ErrorCode.INVALID_STATE_TRANSITION,
+                "Order is not payable");
         }
         PaymentContext context = new PaymentContext(
             order.getPublicId(), order.getOrderNumber(), order.getGrandTotalPaise(),

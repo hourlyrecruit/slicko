@@ -1,21 +1,11 @@
 package com.slicko.order.exception;
 
-import lombok.Getter;
-import org.springframework.http.HttpStatus;
+import com.slicko.common.error.ErrorCode;
+import com.slicko.common.error.SlickoException;
 
-@Getter
-public class OrderServiceException extends RuntimeException {
+public class OrderServiceException extends SlickoException {
 
-    private final ErrorCode errorCode;
-    private final HttpStatus httpStatus;
-
-    public OrderServiceException(
-        ErrorCode errorCode,
-        String message,
-        HttpStatus httpStatus
-    ) {
-        super(message);
-        this.errorCode = errorCode;
-        this.httpStatus = httpStatus;
+    public OrderServiceException(ErrorCode errorCode, String message) {
+        super(errorCode, message);
     }
 }

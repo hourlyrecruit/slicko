@@ -4,7 +4,7 @@ import com.slicko.order.dto.request.CheckoutRequest;
 import com.slicko.order.service.CheckoutService;
 import com.slicko.order.dto.response.ApiResponse;
 import com.slicko.order.dto.response.CheckoutResponse;
-import com.slicko.order.exception.ErrorCode;
+import com.slicko.common.error.ErrorCode;
 import com.slicko.order.exception.OrderServiceException;
 
 import jakarta.validation.Valid;
@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -38,9 +37,8 @@ public class CheckoutController {
             customerId = UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException exception) {
             throw new OrderServiceException(
-                ErrorCode.UNAUTHORIZED,
-                "Authenticated user subject must be a UUID",
-                HttpStatus.UNAUTHORIZED
+                ErrorCode.UNAUTHENTICATED,
+                "Authenticated user subject must be a UUID"
             );
         }
         String email = jwt.getClaimAsString("email");
