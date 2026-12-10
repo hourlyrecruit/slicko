@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class InventoryGlobalExceptionHandler {
 
     private ResponseEntity<Map<String, Object>> buildErrorResponse(
         HttpStatus status,

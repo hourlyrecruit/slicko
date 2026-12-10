@@ -6,6 +6,7 @@ CREATE TABLE inventory (
   on_hand INT NOT NULL DEFAULT 0,
   reserved INT NOT NULL DEFAULT 0,
   low_stock_threshold INT NOT NULL DEFAULT 5,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
   version BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT uq_inventory_sku_wh UNIQUE (sku, warehouse_id),
