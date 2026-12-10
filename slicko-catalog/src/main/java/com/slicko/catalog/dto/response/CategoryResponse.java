@@ -1,0 +1,1 @@
+package com.slicko.catalog.dto.response; import java.util.UUID; public record CategoryResponse(UUID categoryId,String name,String slug,String description,UUID parentId,Integer depth,boolean active){}

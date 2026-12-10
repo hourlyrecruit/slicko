@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import com.slicko.gateway.web.GatewaySecurityExceptionHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
@@ -53,6 +54,10 @@ public class GatewaySecurityConfig {
                 .anyExchange().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(
                 new ReactiveJwtAuthenticationConverterAdapter(converter()))))
+            .exceptionHandling(e -> {
+                GatewaySecurityExceptionHandler h = new GatewaySecurityExceptionHandler();
+                e.authenticationEntryPoint(h).accessDeniedHandler(h);
+            })
             .build();
     }
 
@@ -78,9 +83,6 @@ public class GatewaySecurityConfig {
             if (roles != null) roles.forEach(r -> out.add(new SimpleGrantedAuthority("ROLE_" + r)));
             List<String> perms = jwt.getClaimAsStringList("permissions");
             if (perms != null) perms.forEach(p -> out.add(new SimpleGrantedAuthority(p)));
-            // Some tokens use "perms".
-            List<String> perms2 = jwt.getClaimAsStringList("perms");
-            if (perms2 != null) perms2.forEach(p -> out.add(new SimpleGrantedAuthority(p)));
             return out;
         });
         return c;

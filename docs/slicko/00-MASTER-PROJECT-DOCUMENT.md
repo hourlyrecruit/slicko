@@ -113,7 +113,7 @@ Excluded items are not modelled as services, tables or endpoints. Future candida
 | Cache | Redis for cache and rate limiting only | `Confirmed` scope |
 | Payments | Razorpay | `Confirmed` provider, suitability PD-15 |
 | Local environment | Docker Compose | `Confirmed` |
-| Versions | Java 21, Boot 3.3.x, Cloud 2023.0.x | `Open – Proposed` (PD-12) |
+| Versions | Java 25, Boot 4.0.9, Cloud 2025.1.4 | `Open – Proposed` (PD-44) |
 | Portal packaging | One Angular workspace, three applications | `Open – Proposed` (PD-31) |
 | Email provider | Abstracted behind a port | `Pending Decision` (PD-27) |
 | Object storage | Provider-neutral, S3-compatible | `Pending Decision` (PD-35) |
@@ -442,7 +442,7 @@ Tax and invoice rules (PD-04) · commission rate and base (PD-08) · shipping ch
 
 ### 20.2 Technical decisions awaiting confirmation
 
-Java/Spring versions (PD-12) · portal packaging (PD-31) · email provider (PD-27) · object storage (PD-35) · search approach (PD-36) · rate limits (PD-38) · observability stack (PD-39) · data retention (PD-40) · reservation TTL (PD-01).
+Java/Spring versions (PD-44) · portal packaging (PD-31) · email provider (PD-27) · object storage (PD-35) · search approach (PD-36) · rate limits (PD-38) · observability stack (PD-39) · data retention (PD-40) · reservation TTL (PD-01).
 
 ### 20.3 Assumptions made by this documentation
 

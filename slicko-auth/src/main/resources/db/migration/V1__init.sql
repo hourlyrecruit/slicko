@@ -16,24 +16,24 @@ CREATE TABLE users (
 );
 CREATE INDEX idx_users_status ON users (status);
 
-CREATE TABLE roles (id SMALLINT PRIMARY KEY, name VARCHAR(30) NOT NULL UNIQUE);
+CREATE TABLE roles (id INTEGER PRIMARY KEY, name VARCHAR(30) NOT NULL UNIQUE);
 CREATE TABLE permissions (id INT PRIMARY KEY, code VARCHAR(60) NOT NULL UNIQUE, description VARCHAR(200));
 CREATE TABLE user_roles (
   user_id UUID NOT NULL REFERENCES users(id),
-  role_id SMALLINT NOT NULL REFERENCES roles(id),
+  role_id INTEGER NOT NULL REFERENCES roles(id),
   granted_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, role_id)
 );
 CREATE TABLE role_permissions (
-  role_id SMALLINT NOT NULL REFERENCES roles(id),
+  role_id INTEGER NOT NULL REFERENCES roles(id),
   permission_id INT NOT NULL REFERENCES permissions(id),
   PRIMARY KEY (role_id, permission_id)
 );
 CREATE TABLE refresh_tokens (
   id UUID PRIMARY KEY,                       -- jti
   user_id UUID NOT NULL REFERENCES users(id),
-  token_hash CHAR(64) NOT NULL UNIQUE,       -- SHA-256 of token
+  token_hash VARCHAR(64) NOT NULL UNIQUE,       -- SHA-256 of token
   family_id UUID NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ,
@@ -48,7 +48,7 @@ CREATE INDEX idx_rt_expires ON refresh_tokens (expires_at);
 CREATE TABLE password_reset_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id),
-  token_hash CHAR(64) NOT NULL UNIQUE,
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
   expires_at TIMESTAMPTZ NOT NULL,             -- 15-30 min (Proposed)
   used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -57,7 +57,7 @@ CREATE TABLE verification_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id),
   type VARCHAR(10) NOT NULL,                   -- EMAIL or MOBILE
-  token_hash CHAR(64) NOT NULL,
+  token_hash VARCHAR(64) NOT NULL,
   attempts INT NOT NULL DEFAULT 0,
   expires_at TIMESTAMPTZ NOT NULL,
   verified_at TIMESTAMPTZ,

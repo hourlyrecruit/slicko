@@ -3,6 +3,11 @@ server:
 spring:
   application:
     name: slicko-cart
+  config:
+    # Local settings from the repo .env (optional; works from the root or a module folder).
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/cart_db
     username: ${DB_USER:postgres}
