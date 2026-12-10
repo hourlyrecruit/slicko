@@ -73,3 +73,24 @@ eureka:
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
     lease-renewal-interval-in-seconds: 10
     lease-expiration-duration-in-seconds: 30
+
+# ---- Shipping service settings (shipping-service.md s7, s8) -------------------------------------------------------
+slicko:
+  services:
+    order-url: ${ORDER_SERVICE_URL:http://localhost:8087}
+    seller-url: ${SELLER_SERVICE_URL:http://localhost:8083}
+    timeout-ms: 3000
+  internal:
+    allowed-callers: slicko-order
+  shipping:
+    auto-create-on-confirmation: false     # F-SHP-08: Proposed, configurable; seller-fulfilled orders are never auto-created
+    order-shipped-on-status: PICKED_UP     # ORDER_SHIPPED trigger: first dispatch (PICKED_UP); set IN_TRANSIT for the alternative
+    max-future-minutes: 5
+  outbox:
+    relay-interval-ms: 1000
+    batch-size: 50
+    max-attempts: 20
+    max-backoff-seconds: 300
+  kafka:
+    retry-attempts: 3
+    retry-interval-ms: 1000

@@ -73,3 +73,30 @@ eureka:
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
     lease-renewal-interval-in-seconds: 10
     lease-expiration-duration-in-seconds: 30
+
+# ---- Notification service settings (notification-service.md s3, s7) ---------------------------------------------------
+slicko:
+  mail:                                    # SMTP provider; credentials come from configuration only (never the database)
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SES_FROM_ADDRESS:no-reply@slicko.local}
+    start-tls: ${SMTP_STARTTLS:false}
+    timeout-ms: 10000                      # provider timeout 10 s (Proposed)
+  notification:
+    default-locale: en-IN
+    retry:
+      max-attempts: 5                      # attempt 1 immediately, attempts 2-5 after the backoff below (Proposed)
+      backoff-minutes: 1,5,30,120
+      interval-ms: 30000
+      batch-size: 200
+      first-attempt-grace-seconds: 60
+  outbox:
+    relay-interval-ms: 1000
+    batch-size: 50
+    max-attempts: 20
+    max-backoff-seconds: 300
+  kafka:
+    retry-attempts: 3
+    retry-interval-ms: 1000
