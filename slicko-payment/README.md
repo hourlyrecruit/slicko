@@ -30,7 +30,7 @@
 | `DB_USER` / `DB_PASSWORD` | — | Database credentials, from the environment only |
 | `KAFKA_BOOTSTRAP` | `localhost:9092` | Kafka bootstrap servers |
 | `JWKS_URI` | `http://localhost:8081/.well-known/jwks.json` | Token validation keys |
-| `ORDER_SERVICE_URL` | `http://localhost:8089` | Order payment-context endpoint |
+| `ORDER_SERVICE_URL` | `http://localhost:8087` | Order payment-context endpoint |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | — | Provider credentials (secret store, never committed) |
 | `RAZORPAY_WEBHOOK_SECRET` | — | Webhook signature secret |
 | `PAYMENT_INTERNAL_TOKEN` | — | Shared secret required for Order-to-Payment internal calls; configure in both services |
