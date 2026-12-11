@@ -9,3 +9,5 @@ target/
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
 .freebuff/
+pyjq.py
+wf-*
