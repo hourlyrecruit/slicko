@@ -25,6 +25,7 @@ x-service-env: &svc-env
   EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
   EUREKA_PREFER_IP: "true"
   SWAGGER_ENABLED: "true"
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
   INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
   JAVA_TOOL_OPTIONS: --sun-misc-unsafe-memory-access=allow
 
@@ -56,6 +57,12 @@ services:
   redis:
     image: redis:7
     ports: ["6379:6379"]
+    networks: [slicko]
+
+  mailpit:                                   # local mail sink: SMTP on host port 1025, web UI http://localhost:8025
+    image: axllent/mailpit:v1.21
+    profiles: [core]
+    ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
     networks: [slicko]
 
   eureka-server:
@@ -149,7 +156,17 @@ services:
     environment:
       <<: *svc-env
       SELLER_SERVICE_URL: http://seller-service:8083
-    depends_on: *svc-deps
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@slicko.local}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      <<: *svc-deps
+      mailpit: { condition: service_started }
     networks: [slicko]
 
   user-service:
@@ -254,7 +271,14 @@ services:
     environment:
       <<: *svc-env
       SES_FROM_ADDRESS: ${SES_FROM_ADDRESS:-no-reply@slicko.local}
-    depends_on: *svc-deps
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    depends_on:
+      <<: *svc-deps
+      mailpit: { condition: service_started }
     networks: [slicko]
 
   # ---------------------------------------------------------------- monitoring (optional)

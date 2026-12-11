@@ -35,6 +35,10 @@ start under a `prod`/`production` profile.
 
 ---
 
+## Refund lifecycle notes (verified 2026-12-11)
+
+A refund can be created only for a payment in `CAPTURED` status. `PAYMENT-API-007` sends `Idempotency-Key` and now returns 422 when the header is missing (the controller marks it required). On success the refund row moves `PENDING -> PROCESSED` and the service publishes the `refund-completed` event to Kafka for the commission service. There is no separate response field that lists the payment status after a refund; check the payment detail endpoint for the current status.
+
 ## PAYMENT-API-001 — Get payment status (customer)
 
 - **Method / endpoint:** `GET /api/v1/payments/{paymentId}`
@@ -119,7 +123,7 @@ Note: there is no customer-facing "fail payment" API. Failure arrives via Razorp
 
 - **Method / endpoint:** `POST /api/v1/admin/payments/{paymentId}/refunds`
 - **Role / permission:** `refund.approve`.
-- **Headers:** `Authorization: Bearer <admin-token>`, `Content-Type: application/json`
+- **Headers:** `Authorization: Bearer <admin-token>`, `Content-Type: application/json`, `Idempotency-Key: <unique-key>` (required)
 - **Path variables:** `paymentId`.
 - **Request body** (`PaymentRequests.Refund`): orderId required UUID; sellerOrderId optional UUID; amountPaise positive required; reasonCode required max 40; reason max 200 optional:
 

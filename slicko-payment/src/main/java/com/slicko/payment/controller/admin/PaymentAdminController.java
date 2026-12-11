@@ -51,7 +51,7 @@ public class PaymentAdminController {
     public ResponseEntity<ApiResponse<?>> createRefund(
         @PathVariable UUID paymentId,
         @Valid @RequestBody PaymentRequests.Refund request,
-        @RequestHeader(value = "Idempotency-Key", required = false) String key,
+        @RequestHeader("Idempotency-Key") String key,
         @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(

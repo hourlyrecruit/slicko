@@ -195,7 +195,7 @@ Authorization: CUSTOMER token → 403. Admin without `customer.read` → 403.
 - **Method / endpoint:** `GET /api/v1/admin/customers/{customerId}`
 - **Role / permission:** `customer.read`.
 - **Headers:** `Authorization: Bearer <admin-token>`
-- **Path variables:** `customerId` (from USER-API-010; this is the profile/customer ID, not necessarily the auth user ID — copy it from the list response).
+- **Path variables:** `customerId` (from USER-API-010; this is the **profile customer ID**, not the auth user ID — copy it from the customer list or from `GET /users/me`). Using the auth user ID returns 404 `PROFILE_NOT_FOUND`.
 - **Expected status:** 200.
 - **Expected response** (`CustomerDetailResponse`): `profile` (`ProfileResponse`) + `addresses[]` (`AddressResponse`).
 - **Database verification:** addresses match Customer A's rows.

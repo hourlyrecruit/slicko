@@ -96,6 +96,10 @@ As admin on the catalog service:
 
 Slugs: lowercase letters, digits and single hyphens only (`^[a-z0-9]+(-[a-z0-9]+)*$`). Full cases: `CATALOG-API-*` in [09-CATALOG-SERVICE-TESTING](09-CATALOG-SERVICE-TESTING.md).
 
+## Step 5b: Second admin for settlement approval
+
+Settlement approval requires a different admin from the creator (four-eyes rule). Create a tester account, then set its roles to `SUPER_ADMIN` from an existing admin through `PUT /api/v1/admin/users/{userId}/roles`. After you set the roles, log in again so the new token carries the role. Keep this account only in local test data.
+
 ## Step 6: Seller creates product and variant, admin approves
 
 As seller on the catalog service:

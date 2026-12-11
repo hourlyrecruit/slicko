@@ -142,7 +142,8 @@ Run each as its own case with a fresh key. Expected: error status (400/409/422 p
 | Wrong sellerId on line | SKU exists but sellerId belongs to another seller | Rejected |
 | Suspended seller | Suspend seller (SELLER-API-015), retry with NEW key | Rejected (eligibility) |
 | Insufficient stock | quantity > available | 409 `INSUFFICIENT_STOCK` |
-| Bad address | addressId of Customer B, or random UUID | Rejected (404/400 record actual) |
+| Bad address | addressId of Customer B, or random UUID | 404 `NOT_FOUND`, message "Address not found for this customer" |
+| Wrong seller | SKU exists but sellerId belongs to another seller | 422 `VALIDATION_FAILED` (catalog rejects the line with `SELLER_MISMATCH`) |
 | Empty lines | `lines: []` | 422 |
 
 Database verification for each: zero new `orders` rows; inventory row unchanged; `saga_state` shows COMPENSATED/FAILED per code (record actual status values).

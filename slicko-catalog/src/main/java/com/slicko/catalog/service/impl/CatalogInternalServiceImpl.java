@@ -71,6 +71,9 @@ public class CatalogInternalServiceImpl implements CatalogInternalService {
                     ? "PRODUCT_INACTIVE" : "PRODUCT_NOT_APPROVED";
             return reject(sku, code, sellerId);
         }
+        if (!product.getSellerId().equals(sellerId)) {
+            return reject(sku, "SELLER_MISMATCH", sellerId);
+        }
         if (qty == null || qty < 1 || qty > 10) {
             return reject(sku, "QUANTITY_LIMIT_EXCEEDED", sellerId);
         }

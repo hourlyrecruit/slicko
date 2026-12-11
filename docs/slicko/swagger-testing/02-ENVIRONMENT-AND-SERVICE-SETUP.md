@@ -109,7 +109,9 @@ Both paths must return the same business result. If direct works and gateway fai
 | admin-catalog-attributes | `/api/v1/admin/product-attributes/**` | slicko-catalog |
 
 Paths with no gateway route return 404 from the gateway even if the service has the endpoint.
-Example: commission dev endpoints `/api/v1/dev/events/**` have no gateway route. Test those direct only.
+Example: commission dev endpoints `/api/v1/dev/events/**` have no gateway route. Test those direct only. These endpoints exist only under the `local` profile (see COMMISSION-API-005 in the commission guide); the stack does not start with that profile by default, so a request returns 404 until you start commission with `SPRING_PROFILES_ACTIVE=local`.
+
+The profile is now passed through `docker-compose.yml` (`SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}`). Set it only for local Swagger work, and only on the service that needs it.
 
 ## Common startup failures
 

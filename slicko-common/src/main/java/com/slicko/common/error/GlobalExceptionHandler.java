@@ -60,6 +60,12 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.VALIDATION_FAILED, "Invalid request parameter", req, List.of());
     }
 
+    @ExceptionHandler(org.springframework.web.bind.MissingRequestHeaderException.class)
+    ResponseEntity<ApiError> missingHeader(org.springframework.web.bind.MissingRequestHeaderException ex, HttpServletRequest req) {
+        String message = "Required header is missing: " + ex.getHeaderName();
+        return build(ErrorCode.VALIDATION_FAILED, message, req, List.of());
+    }
+
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ApiError> methodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletRequest req) {
         return build(ErrorCode.VALIDATION_FAILED, "HTTP method not supported", req, List.of());

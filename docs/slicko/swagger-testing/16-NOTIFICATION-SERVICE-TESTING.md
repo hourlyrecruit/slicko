@@ -15,7 +15,7 @@ delivered, refunded, seller approved, password reset, verification). There is no
 ## Dependencies
 
 - Postgres (notification database): `notifications`, `notification_templates`, `notification_preferences`, `delivery_attempts`, `processed_events`, `outbox_events`. Migrations: `V1__init.sql`, `V2__align_schema_with_service_document.sql`.
-- Kafka consumers for domain events. SMTP settings (`SMTP_PORT` default 1025 per config) for actual email delivery; locally, delivery attempts may be recorded without a real mailbox.
+- Kafka consumers for domain events. SMTP settings (`SMTP_HOST`, `SMTP_PORT` default 1025 per config) for actual email delivery. The local Docker stack uses the mail sink Mailpit (`SMTP_HOST=mailpit`, SMTP on host port 1025, mail API on port 8025), so local sends arrive in the sink. See "Local delivery behaviour" below.
 - Templates are seeded by migration (check template codes in DB).
 
 ## Authentication and permissions
@@ -29,6 +29,16 @@ Query params for lists: `type` optional string, `status` optional `NotificationS
 `NotificationResponse`: `notificationId`, `eventType`, `templateCode`, `subject`, `status`, `skipReason`, `sentAt`, `createdAt`, `resendOf`, `body`.
 
 ---
+
+## Local delivery behaviour (verified 2026-12-11)
+
+With the local mail sink (Mailpit, SMTP on host port 1025, web UI/API on port 8025), the service sends email through SMTP and the mail appears in the sink. A successful send sets the notification to `SENT` and writes a `SUCCESS` delivery attempt. The Docker stack in `docker-compose.yml` sets `SMTP_HOST=mailpit` and `SMTP_PORT=1025` for this service. Read received mail with `GET http://localhost:8025/api/v1/messages`.
+
+Without an SMTP host, delivery attempts fail. A transient failure leaves the notification in `PENDING` for retry and writes a `FAILURE` attempt (for example `PROVIDER_UNAVAILABLE` when the SMTP host does not resolve). Only a permanent failure, or retries exhausted, sets the notification to `FAILED`.
+
+Resend (NOTIFICATION-API-008) accepts only `FAILED` notifications. It returns 201 with a new notification row that sets `resendOf` to the original ID and then attempts delivery of the new row. The original row stays unchanged. Resend of a `PENDING` or `SENT` row returns 409 `INVALID_STATE_TRANSITION`. Missing `reason` returns 422 and an unknown ID returns 404.
+
+Verified 2026-12-11: resend of a `FAILED` test notification with a bad SMTP host returned 201, new row `PENDING` with a `FAILURE / PROVIDER_UNAVAILABLE` attempt. After Mailpit SMTP was restored, resend of the same `FAILED` row returned 201, new row `SENT` with `resendOf` set, and the mail was present in the sink.
 
 ## NOTIFICATION-API-001 — List my notifications
 
@@ -128,9 +138,9 @@ Negative: empty subjectTemplate → 422. Unknown templateCode → 404. CUSTOMER 
 { "reason": "Customer reported missing email - local test" }
 ```
 
-- **Preconditions:** A notification exists (NOTIFICATION-API-001).
+- **Preconditions:** A `FAILED` notification exists. Resend accepts only `FAILED` rows; a `PENDING` or `SENT` row returns 409. With the local mail sink (Mailpit), set `SMTP_HOST=mailpit` so the resent mail arrives in the sink. To verify the failed path, resend once with a bad SMTP host and check the `FAILURE` attempt, then restore Mailpit and resend the same `FAILED` row.
 - **Steps:** Resend, then list again (NOTIFICATION-API-005 or 001 as owner).
-- **Expected status:** 200 or 202 (record actual).
+- **Expected status:** 201 (verified 2026-12-11).
 - **Expected response:** new notification row with `resendOf` = original ID (verify in list/DB).
 - **Database verification:** `notifications` new row + `delivery_attempts` rows for send tries; original row untouched.
 - **Business outcome:** Customer gets the message again without duplicating the original.
@@ -158,7 +168,7 @@ If an event produces no notification, check: template active? preference categor
 select * from delivery_attempts where notification_id = '<uuid>' order by created_at;
 ```
 
-Each send try is a row (channel, status, error). A notification can exist with failed/skipped attempts on a local stack without SMTP — that is an environment limit, not automatically a product defect. Record attempt status values exactly.
+Each send try is a row (channel, status, error). With Mailpit (`SMTP_HOST=mailpit`), a successful send writes a `SUCCESS` attempt and sets the notification to `SENT`. A failed send writes a `FAILURE` attempt; check `error_code` (for example `PROVIDER_UNAVAILABLE`) to tell a mail-sink problem from a product defect. Record attempt status values exactly.
 
 ## Cleanup
 
@@ -169,4 +179,4 @@ Restore template (NOTIFICATION-API-007), restore preferences (NOTIFICATION-API-0
 - No mark-read/unread endpoint, no push/SMS channels in the customer API (email-centric; channel values come from templates) (**NOT IMPLEMENTED** for read-state API).
 - No customer-facing send/test-email endpoint.
 - Template create/delete APIs do not exist — only list + update (**NOT IMPLEMENTED**).
-- Delivery depends on SMTP config; on a bare local stack, attempts may fail while rows still record correctly.
+- Delivery depends on SMTP config. With the local mail sink (Mailpit, `SMTP_HOST=mailpit`), sends succeed, the notification becomes `SENT`, and the mail appears in the sink. With a bad SMTP host, the attempt fails (`FAILURE`, for example `PROVIDER_UNAVAILABLE`) and the retry rules below apply.

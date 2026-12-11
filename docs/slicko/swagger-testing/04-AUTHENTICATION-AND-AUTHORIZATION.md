@@ -101,6 +101,10 @@ To test this, always use two customer accounts (A and B):
 2. Call the same endpoint as Customer B.
 3. Expected result: 403 or 404 (never Customer A's data). The exact code is stated per endpoint in the service file.
 
+## Settlement four-eyes rule
+
+A settlement can be created and submitted by one admin, but the creator cannot approve it. The API returns 403 with the message "The creator of a settlement cannot approve it". Create or reuse a second admin account with the `SUPER_ADMIN` role for the approve step. The four-eyes rule already exists in code; it applies to approve only (the creator may still cancel a draft).
+
 ## Expired token test
 
 1. Log in and copy the access token.

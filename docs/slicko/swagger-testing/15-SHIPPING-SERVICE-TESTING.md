@@ -168,9 +168,9 @@ Authorization: Customer B → 403/404. SELLER token → 403 (role list excludes 
 - **Role / permission:** `order.cancel.any`.
 - **Headers:** `Authorization: Bearer <admin-token>`, `Content-Type: application/json`
 - **Request body:** `CreateShipmentRequest` shape (admin variant per schema).
-- **Preconditions:** Confirmed seller order without shipment.
-- **Expected:** 201/200 (record actual) `ShipmentResponse`; same duplicate/confirmation guards as SHIPPING-API-001.
-- **Business outcome:** Ops can create on a seller's behalf. Fulfilment type recorded per code (record actual value).
+- **Preconditions:** Confirmed seller order without shipment, of `SELLER_FULFILLED` type.
+- **Expected:** 403 `FULFILMENT_MODE_NOT_PERMITTED` ('Seller-fulfilled orders are shipped by the seller'). The seller must create the shipment (SHIPPING-API-001); an admin cannot create it. This matches the SELLER_FULFILLED-only rule in the Service overview; the old 201/200 expectation was wrong (verified 2026-12-11).
+- **Business outcome:** The wrong party is refused. The API does not create a shipment.
 
 ## SHIPPING-API-011 — Admin set shipment status
 

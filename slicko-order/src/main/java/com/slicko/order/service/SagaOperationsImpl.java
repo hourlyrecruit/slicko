@@ -118,6 +118,11 @@ public class SagaOperationsImpl implements SagaOperations {
                 com.slicko.common.error.ErrorCode.INSUFFICIENT_STOCK,
                 message == null || message.isBlank() ? "Insufficient stock" : message);
         }
+        if (exception.getStatusCode().value() == 404) {
+            return new com.slicko.order.exception.OrderServiceException(
+                com.slicko.common.error.ErrorCode.VALIDATION_FAILED,
+                "Stock record does not match this seller and SKU");
+        }
         return exception;
     }
 

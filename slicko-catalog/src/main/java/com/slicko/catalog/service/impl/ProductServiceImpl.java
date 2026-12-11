@@ -113,13 +113,17 @@ public class ProductServiceImpl implements ProductService {
 
     @Transactional(readOnly = true)
     public com.slicko.catalog.dto.response.ProductDetailResponse getDetail(UUID id) {
-        Product p = products.findByPublicId(id).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Product p = products.findByPublicId(id)
+                .filter(product -> product.getStatus() == ProductStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         return toDetail(p);
     }
 
     @Transactional(readOnly = true)
     public com.slicko.catalog.dto.response.ProductDetailResponse getDetailBySlug(String slug) {
-        Product p = products.findBySlug(slug).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Product p = products.findBySlug(slug)
+                .filter(product -> product.getStatus() == ProductStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         return toDetail(p);
     }
 
@@ -152,7 +156,8 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public Page<ProductResponse> search(String q, int page, int size) {
         Pageable pg = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
-        return products.findByNameContainingIgnoreCase(q == null ? "" : q, pg).map(ProductMapper::toResponse);
+        return products.findByNameContainingIgnoreCaseAndStatus(
+                q == null ? "" : q, ProductStatus.ACTIVE, pg).map(ProductMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

@@ -35,6 +35,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, org.spr
         Pageable pageable
     );
 
+    Page<Product> findByNameContainingIgnoreCaseAndStatus(
+        String name,
+        ProductStatus status,
+        Pageable pageable
+    );
+
     Page<Product> findAllBySellerId(
         UUID sellerId,
         Pageable pageable

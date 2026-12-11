@@ -215,6 +215,11 @@ public class CheckoutService {
                 throw invalidDownstreamResponse("Address service returned an invalid address");
             }
             addressJson = objectMapper.writeValueAsString(address);
+        } catch (org.springframework.web.client.HttpClientErrorException exception) {
+            if (exception.getStatusCode().value() == 404) {
+                throw new OrderServiceException(ErrorCode.NOT_FOUND, "Address not found for this customer");
+            }
+            throw CheckoutException.dependencyUnavailable("Address");
         } catch (RestClientException exception) {
             throw CheckoutException.dependencyUnavailable("Address");
         } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {

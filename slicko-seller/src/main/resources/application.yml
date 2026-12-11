@@ -71,7 +71,7 @@ logging:
 slicko:
   internal:
     # X-Caller-Service allowlist for /internal/** (service doc s9).
-    allowed-callers: ${SELLER_ALLOWED_CALLERS:slicko-auth,slicko-catalog,slicko-inventory,slicko-order,slicko-shipping}
+    allowed-callers: ${SELLER_ALLOWED_CALLERS:slicko-auth,slicko-catalog,slicko-commission,slicko-inventory,slicko-order,slicko-payment,slicko-shipping}
   storage:
     # Prefix of a signed read URL for reviewer access to seller documents.
     documents-base-url: ${SELLER_DOCS_BASE_URL:}

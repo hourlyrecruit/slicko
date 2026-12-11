@@ -21,13 +21,17 @@ public class SellerClient {
 
     private final RestClient rest;
     private final ObjectMapper objectMapper;
+    private final String internalToken;
 
-    public SellerClient(@Value("${slicko.services.seller-url}") String baseUrl, ObjectMapper objectMapper) {
+    public SellerClient(@Value("${slicko.services.seller-url}") String baseUrl,
+                        @Value("${INTERNAL_SERVICE_TOKEN:}") String internalToken,
+                        ObjectMapper objectMapper) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
         this.rest = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
         this.objectMapper = objectMapper;
+        this.internalToken = internalToken;
     }
 
     /** The sellerId that belongs to the logged-in user. Never taken from the request. */
@@ -52,7 +56,8 @@ public class SellerClient {
         try {
             String body = rest.get().uri(path, id)
                 .header("Authorization", "Bearer " + jwt.getTokenValue())
-                .header("X-Caller-Service", "commission-service")
+                .header("X-Caller-Service", "slicko-commission")
+                .header("X-Internal-Service-Token", internalToken)
                 .retrieve().body(String.class);
             return objectMapper.readTree(body).path("data");
         } catch (RestClientException ex) {

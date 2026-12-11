@@ -233,6 +233,18 @@ class SagaInventoryClientPathTest {
     }
 
     @Test
+    void inventoryNotFoundIsMappedToAValidationErrorNotA500() {
+        reserveMode.set("notfound");
+
+        assertThatThrownBy(() -> operations.reserveInventory(sagaId))
+                .isInstanceOf(com.slicko.order.exception.OrderServiceException.class)
+                .hasFieldOrPropertyWithValue("code",
+                        com.slicko.common.error.ErrorCode.VALIDATION_FAILED);
+
+        assertThat(inventory.activeReservations(orderId)).isZero();
+    }
+
+    @Test
     void insufficientStockPropagatesAndLeavesNoPartialReservation() {
         // Seed far too little stock for the second line.
         inventory.seedWrongSkuQuantity("client-path-insufficient");
@@ -304,6 +316,12 @@ class SagaInventoryClientPathTest {
         if ("timeout".equals(reserveMode.get())) {
             sleepQuietly(8_000);
             send(exchange, 201, inventory.reserveBody(requestedOrderId));
+            return;
+        }
+        if ("notfound".equals(reserveMode.get())) {
+            send(exchange, 404, """
+                    {"code":"NOT_FOUND","message":"Inventory not found for seller and SKU"}
+                    """);
             return;
         }
         if ("garbled".equals(reserveMode.get())) {

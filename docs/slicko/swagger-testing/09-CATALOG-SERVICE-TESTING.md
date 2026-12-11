@@ -226,9 +226,10 @@ Authorization: another seller's token → 403/404. CUSTOMER → 403.
 - **Headers:** `Authorization: Bearer <seller-token>`
 - **Path variables:** `id`.
 - **Preconditions:** Use a throwaway DRAFT product (create one just for this test).
-- **Expected status:** 200 or 204 (record actual). Follow-up seller GET → 404; public GET → 404.
-- **Database verification:** product row gone or soft-deleted per schema (check `products`).
-- **Business outcome:** Draft cleanup works. Deleting an ACTIVE product with variants/orders may be rejected — record actual if tested.
+- **Expected status:** 200 (record actual). This is a **soft delete**: the product status becomes `INACTIVE`.
+- **Follow-up:** the owning seller keeps access: seller GET returns 200 with status `INACTIVE`. Public GET and public detail return 404.
+- **Database verification:** `products.status` = `INACTIVE`; the row remains for order history.
+- **Business outcome:** Draft cleanup works without breaking existing orders.
 
 ## CATALOG-API-017 — Submit product for moderation (seller)
 
@@ -522,7 +523,7 @@ Negative: approving a DRAFT (not submitted) → 409 (record actual). Unknown pro
 - **Headers:** `Authorization: Bearer <admin-token>`, `Content-Type: application/json`
 - **Request body:** empty or reason per schema.
 - **Preconditions:** Use a throwaway ACTIVE product.
-- **Expected status:** 200; status `INACTIVE`; public list/detail no longer show it (404 on detail).
+- **Expected status:** 200; status `INACTIVE`; public list and public detail no longer show it (404 on detail). Seller and admin keep access.
 - **Business outcome:** Kill switch works. Existing orders are unaffected.
 
 ## CATALOG-API-044 — Moderation history (admin)
