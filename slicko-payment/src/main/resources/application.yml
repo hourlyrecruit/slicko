@@ -45,6 +45,7 @@ spring:
       ack-mode: manual                    # commit AFTER successful processing (at-least-once)
 slicko:
   payment:
+    gateway-mode: ${PAYMENT_GATEWAY_MODE:razorpay}
     razorpay:
       base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com}
       key-id: ${RAZORPAY_KEY_ID:}

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/auth")
 public class InternalIdentityController {
-    private static final List<String> ALLOWED_CALLERS = List.of("gateway", "seller-service", "order-service", "catalog-service");
+    private static final List<String> ALLOWED_CALLERS = List.of("slicko-gateway", "slicko-seller", "slicko-order", "slicko-catalog");
 
     private final IdentityQueryService identityQueryService;
     private final RoleService roleService;

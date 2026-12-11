@@ -1,20 +1,13 @@
-
 package com.slicko.inventory.dto.response;
 
-import com.slicko.inventory.enums.ReservationStatus;
-
-import java.time.LocalDateTime;
+import java.util.UUID;
 
 public record ReservationLineResponse(
 
-    Long reservationId,
-    Long inventoryId,
-    Long productId,
-    Long sellerId,
+    UUID reservationId,
     String sku,
     Integer quantity,
-    ReservationStatus status,
-    LocalDateTime expiresAt
+    String status
 
 ) {
 }

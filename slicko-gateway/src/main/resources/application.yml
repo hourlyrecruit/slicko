@@ -80,7 +80,7 @@ spring:
               uri: lb://slicko-notification
               order: 2
               predicates:
-                - Path=/api/v1/notifications/**
+                - Path=/api/v1/notifications/**,/api/v1/notification-preferences
               filters:
                 - name: CircuitBreaker
                   args: { name: notification-cb, fallbackUri: "forward:/fallback" }
@@ -243,6 +243,62 @@ spring:
               filters:
                 - name: CircuitBreaker
                   args: { name: user-cb, fallbackUri: "forward:/fallback" }
+
+            # Admin surfaces that the specific routes above do not cover. Every pattern is explicit
+            # because one admin prefix maps to several services.
+            - id: admin-orders
+              uri: lb://slicko-order
+              order: 20
+              predicates:
+                - Path=/api/v1/admin/orders/**,/api/v1/admin/cancellation-requests/**,/api/v1/admin/return-requests/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: order-cb, fallbackUri: "forward:/fallback" }
+
+            - id: admin-payments
+              uri: lb://slicko-payment
+              order: 21
+              predicates:
+                - Path=/api/v1/admin/payments/**,/api/v1/admin/payments
+              filters:
+                - name: CircuitBreaker
+                  args: { name: payment-cb, fallbackUri: "forward:/fallback" }
+
+            - id: admin-commissions
+              uri: lb://slicko-commission
+              order: 22
+              predicates:
+                - Path=/api/v1/admin/commissions/**,/api/v1/admin/commission-rules/**,/api/v1/admin/commission-adjustments/**,/api/v1/admin/settlements/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: commission-cb, fallbackUri: "forward:/fallback" }
+
+            - id: admin-shipping
+              uri: lb://slicko-shipping
+              order: 23
+              predicates:
+                - Path=/api/v1/admin/shipments/**,/api/v1/admin/serviceable-pincodes/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: shipping-cb, fallbackUri: "forward:/fallback" }
+
+            - id: admin-notifications
+              uri: lb://slicko-notification
+              order: 24
+              predicates:
+                - Path=/api/v1/admin/notifications/**,/api/v1/admin/notification-templates/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: notification-cb, fallbackUri: "forward:/fallback" }
+
+            - id: admin-catalog-attributes
+              uri: lb://slicko-catalog
+              order: 25
+              predicates:
+                - Path=/api/v1/admin/product-attributes/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: catalog-cb, fallbackUri: "forward:/fallback" }
 
 resilience4j:
   circuitbreaker:

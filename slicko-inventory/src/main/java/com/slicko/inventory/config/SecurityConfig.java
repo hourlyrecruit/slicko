@@ -1,5 +1,6 @@
 package com.slicko.inventory.config;
 
+import com.slicko.common.security.InternalServiceAuthenticationFilter;
 import com.slicko.common.security.SlickoJwtConverter;
 import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
@@ -15,7 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http)
+    public SecurityFilterChain filterChain(HttpSecurity http, InternalServiceAuthenticationFilter internalFilter)
         throws Exception {
 
         SlickoSecurityExceptionHandler handler =
@@ -59,6 +60,7 @@ public class SecurityConfig {
                 )
             )
 
+            .addFilterAfter(internalFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e -> {
                 e.authenticationEntryPoint(handler);
                 e.accessDeniedHandler(handler);

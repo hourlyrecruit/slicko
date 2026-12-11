@@ -1,20 +1,18 @@
-
 package com.slicko.inventory.dto.request;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+
+import java.util.UUID;
 
 public record CreateStockRequest(
 
     @NotNull(message = "Product ID is required")
-    @Positive(message = "Product ID must be positive")
-    Long productId,
+    UUID productId,
 
     @NotNull(message = "Seller ID is required")
-    @Positive(message = "Seller ID must be positive")
-    Long sellerId,
+    UUID sellerId,
 
     @NotBlank(message = "SKU is required")
     String sku,

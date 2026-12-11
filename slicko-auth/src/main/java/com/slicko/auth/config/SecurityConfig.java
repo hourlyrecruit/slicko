@@ -1,5 +1,6 @@
 package com.slicko.auth.config;
 
+import com.slicko.common.security.InternalServiceAuthenticationFilter;
 import com.slicko.common.security.SlickoJwtConverter;
 import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
@@ -20,7 +21,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, InternalServiceAuthenticationFilter internalFilter) throws Exception {
         http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
@@ -36,6 +37,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new SlickoJwtConverter())))
+            .addFilterAfter(internalFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e -> {
                 SlickoSecurityExceptionHandler h = new SlickoSecurityExceptionHandler();
                 e.authenticationEntryPoint(h).accessDeniedHandler(h);

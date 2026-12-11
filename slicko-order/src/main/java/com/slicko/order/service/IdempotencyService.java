@@ -9,6 +9,7 @@ import com.slicko.order.util.RequestHasher;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -70,6 +71,23 @@ public class IdempotencyService {
                     );
                 }
             });
+    }
+
+    /**
+     * Store a failed checkout attempt in its own transaction, so the record
+     * survives the rollback of the transaction that hit the failure. A retry
+     * with the same key then replays the error instead of creating an order.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void storeFailure(
+        UUID customerId,
+        String idempotencyKey,
+        Object request,
+        int responseStatus,
+        Object responseBody,
+        UUID orderId
+    ) {
+        store(customerId, idempotencyKey, request, responseStatus, responseBody, orderId);
     }
 
     @Transactional

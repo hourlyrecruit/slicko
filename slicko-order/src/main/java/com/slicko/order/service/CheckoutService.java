@@ -16,6 +16,8 @@ import com.slicko.order.client.SellerClient;
 import com.slicko.order.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
@@ -43,6 +45,17 @@ public class CheckoutService {
     private final OrderStatusHistoryRepository orderStatusHistoryRepository;
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
+    // Self-reference so the write phase and the saga can run in separate
+    // transactions through the proxy. The saga must not run inside the write
+    // transaction: payment reads the order back over HTTP, and an uncommitted
+    // order is invisible to it (404 "Order not found").
+    @Lazy
+    private CheckoutService self;
+
+    @Autowired
+    void setSelf(@Lazy CheckoutService self) {
+        this.self = self;
+    }
 
     public void validateCheckoutRequest(
         CheckoutRequest request
@@ -50,8 +63,68 @@ public class CheckoutService {
         checkoutValidator.validate(request);
     }
 
-    @Transactional
     public ApiResponse<CheckoutResponse> checkout(
+        CheckoutRequest request,
+        String idempotencyKey,
+        UUID customerId,
+        String customerEmail
+    ) {
+        // Idempotent replay: return the stored response without touching the saga.
+        validateCheckoutRequest(request);
+        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 128) {
+            throw CheckoutException.validation("Idempotency-Key must contain 1 to 128 characters");
+        }
+        Optional<IdempotencyService.ReplayResult> replay =
+            idempotencyService.findReplay(customerId, idempotencyKey, request);
+        if (replay.isPresent()) {
+            // A stored failure replays as the same error: the first attempt
+            // already wrote (and cancelled) its order, so a retry with the
+            // same key must not create a second one.
+            if (replay.get().status() >= 400) {
+                JsonNode error = replay.get().body();
+                throw new OrderServiceException(
+                    ErrorCode.valueOf(error.path("code").asText("INTERNAL_ERROR")),
+                    error.path("message").asText("Checkout failed"));
+            }
+            // The stored body is the full ApiResponse envelope ({data, meta}),
+            // written by finishCheckout. Unwrap data so the replay returns the
+            // same shape as the first response instead of null fields.
+            JsonNode storedData = replay.get().body().path("data");
+            CheckoutResponse stored = storedData.isMissingNode() || storedData.isNull()
+                ? objectMapper.convertValue(replay.get().body(), CheckoutResponse.class)
+                : objectMapper.convertValue(storedData, CheckoutResponse.class);
+            return new ApiResponse<>(
+                stored,
+                new ApiResponse.Meta(UUID.randomUUID().toString())
+            );
+        }
+        // Phase 1 commits the order, then the saga runs in its own transactions.
+        UUID sagaId = self.writeOrder(request, idempotencyKey, customerId, customerEmail);
+        try {
+            sagaOrchestrator.execute(sagaId);
+        } catch (RuntimeException sagaFailure) {
+            // The saga throws after compensation, so finishCheckout never
+            // runs. Store the failure under the key here, in its own
+            // transaction, so a retry replays it instead of writing a
+            // second order. Best effort: a store failure must not mask the
+            // original saga error.
+            try {
+                storeFailedCheckout(sagaId, request, idempotencyKey, customerId, sagaFailure);
+            } catch (RuntimeException storeFailure) {
+                log.warn("Could not store failed checkout attempt. sagaId={}", sagaId, storeFailure);
+            }
+            throw sagaFailure;
+        }
+        return self.finishCheckout(request, idempotencyKey, customerId, sagaId);
+    }
+
+    /**
+     * Write phase: validates downstream data and persists order, seller orders,
+     * items, saga and history in one transaction. Returns the saga id. The saga
+     * itself runs after this commits, so payment can read the order over HTTP.
+     */
+    @Transactional
+    public UUID writeOrder(
         CheckoutRequest request,
         String idempotencyKey,
         UUID customerId,
@@ -63,14 +136,6 @@ public class CheckoutService {
         }
 
         idempotencyService.lockScope(customerId, idempotencyKey);
-        Optional<IdempotencyService.ReplayResult> replay =
-            idempotencyService.findReplay(customerId, idempotencyKey, request);
-        if (replay.isPresent()) {
-            return new ApiResponse<>(
-                objectMapper.convertValue(replay.get().body(), CheckoutResponse.class),
-                new ApiResponse.Meta(UUID.randomUUID().toString())
-            );
-        }
 
         Map<String, Object> catalogRequest = Map.of("lines", request.lines());
         JsonNode catalogResponse;
@@ -326,9 +391,89 @@ public class CheckoutService {
             .build();
         orderStatusHistoryRepository.save(history);
 
-        sagaOrchestrator.execute(saga.getSagaId());
-        saga = sagaRepository.findBySagaId(saga.getSagaId())
+        return saga.getSagaId();
+    }
+
+    /**
+     * Store a failed checkout attempt (saga compensated, order cancelled)
+     * under the idempotency key, so a duplicate checkout with the same key
+     * replays the same error instead of writing a second order. Called from
+     * the saga-failure catch in {@link #checkout} (the saga throws, so the
+     * finish phase never runs) and from the finish-phase guard below.
+     * The stored body is the ApiError shape the exception handler produces.
+     */
+    private void storeFailedCheckout(UUID sagaId, CheckoutRequest request, String idempotencyKey,
+                                     UUID customerId, RuntimeException sagaFailure) {
+        SagaState saga = sagaRepository.findBySagaId(sagaId)
             .orElseThrow(() -> new IllegalStateException("Checkout saga disappeared"));
+        Order order = orderRepository.findByPublicId(saga.getOrderId())
+            .orElseThrow(() -> new IllegalStateException("Order disappeared during checkout"));
+        ErrorCode code = errorCode(sagaFailure, saga.getLastError());
+        String message;
+        if (sagaFailure instanceof OrderServiceException orderError) {
+            message = orderError.getMessage();
+        } else if (saga.getLastError() != null && !saga.getLastError().isBlank()) {
+            message = saga.getLastError();
+        } else {
+            message = sagaFailure.getMessage();
+        }
+        if (message == null || message.isBlank()) {
+            message = "Checkout failed";
+        }
+        storeFailedCheckoutByKey(request, idempotencyKey, customerId, order.getPublicId(), code, message);
+    }
+
+    private void storeFailedCheckoutByKey(CheckoutRequest request, String idempotencyKey,
+                                          UUID customerId, UUID orderPublicId,
+                                          ErrorCode code, String message) {
+        com.slicko.common.error.ApiError errorBody = new com.slicko.common.error.ApiError(
+            Instant.now(), code.status().value(), code.name(), message,
+            "/api/v1/checkout", null, List.of());
+        idempotencyService.storeFailure(
+            customerId, idempotencyKey, request,
+            code.status().value(), errorBody, orderPublicId);
+    }
+
+    private ErrorCode errorCode(RuntimeException failure, String sagaLastError) {
+        if (failure instanceof OrderServiceException orderError) {
+            return orderError.code();
+        }
+        return codeFromMessage(sagaLastError == null ? "" : sagaLastError);
+    }
+
+    /**
+     * Finish phase: runs after the saga, in its own transaction. Reads the saga
+     * payload and order back from the database, writes the ORDER_CREATED outbox
+     * event and stores the idempotent response. A compensated saga has no
+     * payment to return, so the failure is stored instead: a retry with the
+     * same key replays the same error and creates no second order.
+     */
+    @Transactional
+    public ApiResponse<CheckoutResponse> finishCheckout(
+        CheckoutRequest request,
+        String idempotencyKey,
+        UUID customerId,
+        UUID sagaId
+    ) {
+        SagaState saga = sagaRepository.findBySagaId(sagaId)
+            .orElseThrow(() -> new IllegalStateException("Checkout saga disappeared"));
+        Order order = orderRepository.findByPublicId(saga.getOrderId())
+            .orElseThrow(() -> new IllegalStateException("Order disappeared during checkout"));
+        if (saga.getCurrentStep() == SagaStep.COMPENSATED) {
+            // The saga threw after compensation, so this guard is a backstop
+            // for a saga that compensated without throwing. Same storage as
+            // the catch in checkout().
+            ErrorCode code;
+            String message = saga.getLastError();
+            if (message == null || message.isBlank()) {
+                code = ErrorCode.UPSTREAM_UNAVAILABLE;
+                message = "Checkout failed";
+            } else {
+                code = codeFromMessage(message);
+            }
+            storeFailedCheckoutByKey(request, idempotencyKey, customerId, order.getPublicId(), code, message);
+            throw new OrderServiceException(code, message);
+        }
         JsonNode sagaPayload;
         try {
             sagaPayload = objectMapper.readTree(saga.getPayload());
@@ -343,8 +488,7 @@ public class CheckoutService {
         } catch (RuntimeException exception) {
             throw invalidDownstreamResponse("Checkout saga contains invalid reservation expiry");
         }
-        order = orderRepository.findById(order.getId())
-            .orElseThrow(() -> new IllegalStateException("Order disappeared during checkout"));
+        List<SellerOrder> sellerOrdersList = sellerOrderRepository.findByOrder_Id(order.getId());
 
         OutboxEvent outbox = OutboxEvent.builder()
             .aggregateType("ORDER")
@@ -358,7 +502,7 @@ public class CheckoutService {
         outboxEventRepository.save(outbox);
 
         List<CheckoutResponse.SellerOrderCheckoutResponse> sellerResponses =
-            sellerOrders.values().stream().map(sellerOrder ->
+            sellerOrdersList.stream().map(sellerOrder ->
                 new CheckoutResponse.SellerOrderCheckoutResponse(
                     sellerOrder.getPublicId(),
                     sellerOrder.getSellerOrderNumber(),
@@ -401,6 +545,17 @@ public class CheckoutService {
             order.getPublicId()
         );
         return apiResponse;
+    }
+
+    /** Best-effort decode of a stored saga error message back to its code. */
+    private ErrorCode codeFromMessage(String message) {
+        if (message.contains("Payment gateway credentials are not configured")) {
+            return ErrorCode.UPSTREAM_UNAVAILABLE;
+        }
+        if (message.contains("Insufficient stock")) {
+            return ErrorCode.INSUFFICIENT_STOCK;
+        }
+        return ErrorCode.UPSTREAM_UNAVAILABLE;
     }
 
     private UUID uuidField(JsonNode node, String field) {

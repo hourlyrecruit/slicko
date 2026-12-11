@@ -9,6 +9,7 @@ import com.slicko.common.error.NotFoundException;
 import com.slicko.common.error.SlickoException;
 import com.slicko.common.error.ErrorCode;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,12 +23,18 @@ import org.springframework.web.client.RestClientResponseException;
 public class OrderPaymentContextClient {
     private final RestClient client;
     private final ObjectMapper objectMapper;
+    private final String callerService;
+    private final String internalToken;
 
     public OrderPaymentContextClient(
-        @Qualifier("orderServiceRestClient") RestClient orderServiceRestClient, ObjectMapper objectMapper
+        @Qualifier("orderServiceRestClient") RestClient orderServiceRestClient, ObjectMapper objectMapper,
+        @Value("${spring.application.name:payment-service}") String callerService,
+        @Value("${INTERNAL_SERVICE_TOKEN:}") String internalToken
     ) {
+        this.callerService = callerService;
         this.client = orderServiceRestClient;
         this.objectMapper = objectMapper;
+        this.internalToken = internalToken == null ? "" : internalToken;
     }
 
     public PaymentContext get(UUID orderId) {
@@ -70,7 +77,10 @@ public class OrderPaymentContextClient {
             throw new UpstreamUnavailableException("A verified user token is required to validate the order");
         }
         headers.setBearerAuth(jwt.getToken().getTokenValue());
-        headers.set("X-Caller-Service", "payment-service");
+        headers.set("X-Caller-Service", callerService);
+        if (!internalToken.isBlank()) {
+            headers.set("X-Internal-Service-Token", internalToken);
+        }
     }
 
     public record PaymentContext(UUID orderId, UUID customerId, long amountPaise, String currency) {}

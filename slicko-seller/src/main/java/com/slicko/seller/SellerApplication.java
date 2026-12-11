@@ -13,7 +13,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  *
  * Reference: docs/slicko/02-SERVICE-DOCUMENTATION/seller-service.md
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.slicko.seller"})
 @EnableScheduling
 public class SellerApplication {
     public static void main(String[] args) { SpringApplication.run(SellerApplication.class, args); }

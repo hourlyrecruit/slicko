@@ -28,7 +28,8 @@ public class CurrentSellerResolver {
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid user id in token");
         }
-        SellerEligibilityResponse resp = sellerClient.checkSellerEligibilityByUser(userId);
+        var envelope = sellerClient.checkSellerEligibilityByUser(userId);
+        SellerEligibilityResponse resp = envelope == null ? null : envelope.data();
         if (resp == null || !resp.eligible() || resp.sellerId() == null) {
             throw new BadRequestException("Seller is not eligible");
         }

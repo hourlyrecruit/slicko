@@ -1,8 +1,8 @@
+package com.slicko.inventory.controller;
 
-package com.slicko.inventory.controller.internal;
-
-import com.slicko.inventory.dto.request.ReserveRequest;
+import com.slicko.common.error.ApiResponse;
 import com.slicko.inventory.dto.request.ReleaseReservationRequest;
+import com.slicko.inventory.dto.request.ReserveRequest;
 import com.slicko.inventory.dto.response.AvailabilityResponse;
 import com.slicko.inventory.dto.response.ReservationResponse;
 import com.slicko.inventory.service.AvailabilityService;
@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/internal/v1/inventory")
 @Validated
@@ -26,75 +28,86 @@ public class InternalInventoryController {
 
     public InternalInventoryController(
         AvailabilityService availabilityService,
-        ReservationService reservationService) {
+        ReservationService reservationService
+    ) {
         this.availabilityService = availabilityService;
         this.reservationService = reservationService;
     }
 
     // Internal stock availability check
     @GetMapping("/availability")
-    public ResponseEntity<AvailabilityResponse> checkAvailability(
-        @RequestParam @Min(1) Long productId,
-        @RequestParam @Min(1) Long sellerId,
+    public ResponseEntity<ApiResponse<AvailabilityResponse>> checkAvailability(
+        @RequestParam UUID productId,
+        @RequestParam UUID sellerId,
         @RequestParam @Min(1) Integer quantity) {
 
-        AvailabilityResponse response =
-            availabilityService.checkAvailability(
-                productId,
-                sellerId,
-                quantity
-            );
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+            ApiResponse.of(
+                availabilityService.checkAvailability(productId, sellerId, quantity)
+            )
+        );
     }
 
-    // Reserve stock for an order
+    // Reserve stock for an order. Idempotency-Key makes a retry safe.
     @PostMapping("/reservations")
-    public ResponseEntity<ReservationResponse> reserveStock(
-        @Valid @RequestBody ReserveRequest request) {
-
-        ReservationResponse response =
-            reservationService.reserveStock(request);
+    public ResponseEntity<ApiResponse<ReservationResponse>> reserveStock(
+        @Valid @RequestBody ReserveRequest request,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
 
         return ResponseEntity
             .status(HttpStatus.CREATED)
-            .body(response);
+            .body(ApiResponse.of(
+                reservationService.reserveStock(request, idempotencyKey)
+            ));
     }
 
-    // Commit reserved stock after successful payment/order confirmation
-    @PostMapping("/reservations/{orderId}/commit")
-    public ResponseEntity<ReservationResponse> commitReservation(
-        @PathVariable @Min(1) Long orderId) {
+    // Commit one reservation line after payment, addressed by its public reservation id.
+    @PostMapping("/reservations/{reservationId}/commit")
+    public ResponseEntity<ApiResponse<ReservationResponse>> commitReservation(
+        @PathVariable UUID reservationId) {
 
-        ReservationResponse response =
-            reservationService.commitReservation(orderId);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+            ApiResponse.of(reservationService.commitReservation(reservationId))
+        );
     }
 
-    // Release reserved stock after cancellation or payment failure
-    @PostMapping("/reservations/{orderId}/release")
-    public ResponseEntity<ReservationResponse> releaseReservation(
-        @PathVariable @Min(1) Long orderId,
+    // Release one reservation line after cancellation or payment failure.
+    @PostMapping("/reservations/{reservationId}/release")
+    public ResponseEntity<ApiResponse<ReservationResponse>> releaseReservation(
+        @PathVariable UUID reservationId,
         @Valid @RequestBody ReleaseReservationRequest request) {
 
-        ReservationResponse response =
-            reservationService.releaseReservation(
-                orderId,
-                request.reason()
-            );
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+            ApiResponse.of(
+                reservationService.releaseReservation(reservationId, request.reason())
+            )
+        );
     }
 
-    // Get reservation details by order ID
-    @GetMapping("/reservations/{orderId}")
-    public ResponseEntity<ReservationResponse> getReservation(
-        @PathVariable @Min(1) Long orderId) {
+    /**
+     * Release every active reservation of one order. Used by the order saga when the
+     * reserve response was lost (timeout) or could not be read. Safe to call repeatedly:
+     * an order with no active reservations returns an empty result.
+     */
+    @PostMapping("/reservations/by-order/{orderId}/release")
+    public ResponseEntity<ApiResponse<ReservationResponse>> releaseByOrder(
+        @PathVariable UUID orderId,
+        @Valid @RequestBody ReleaseReservationRequest request) {
 
-        ReservationResponse response =
-            reservationService.getReservation(orderId);
+        return ResponseEntity.ok(
+            ApiResponse.of(
+                reservationService.releaseReservationsForOrder(orderId, request.reason())
+            )
+        );
+    }
 
-        return ResponseEntity.ok(response);
+    // Read one reservation by its public id.
+    @GetMapping("/reservations/{reservationId}")
+    public ResponseEntity<ApiResponse<ReservationResponse>> getReservation(
+        @PathVariable UUID reservationId) {
+
+        return ResponseEntity.ok(
+            ApiResponse.of(reservationService.getReservation(reservationId))
+        );
     }
 }

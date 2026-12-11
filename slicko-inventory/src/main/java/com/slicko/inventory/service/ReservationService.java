@@ -1,26 +1,36 @@
-
 package com.slicko.inventory.service;
 
-import com.slicko.inventory.dto.request.ReserveRequest;
 import com.slicko.inventory.dto.request.ReservationLineRequest;
-import com.slicko.inventory.dto.response.ReservationLineResponse;
+import com.slicko.inventory.dto.request.ReserveRequest;
 import com.slicko.inventory.dto.response.ReservationResponse;
 import com.slicko.inventory.entity.Inventory;
 import com.slicko.inventory.entity.InventoryReservation;
 import com.slicko.inventory.enums.MovementType;
 import com.slicko.inventory.enums.ReservationStatus;
+import com.slicko.common.error.ConflictException;
 import com.slicko.inventory.exception.InsufficientStockException;
 import com.slicko.inventory.exception.ReservationNotActiveException;
 import com.slicko.inventory.exception.StockNotFoundException;
 import com.slicko.inventory.repository.InventoryRepository;
 import com.slicko.inventory.repository.InventoryReservationRepository;
+import com.slicko.inventory.util.ReservationKeyFactory;
+import com.slicko.mapper.ReservationMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
+/**
+ * Reservation contract documented in inventory-service.md s6.4-6.5.
+ *
+ * A reserve request carries a UUID order, a TTL and lines of {sellerId UUID, sku, quantity}.
+ * Each line gets its own public reservation id. The order service commits or releases a line
+ * by that public id. The Idempotency-Key header makes a retried reserve request harmless.
+ */
 @Service
 public class ReservationService {
 
@@ -28,318 +38,277 @@ public class ReservationService {
     private final InventoryReservationRepository reservationRepository;
     private final MovementLedger movementLedger;
     private final LowStockNotifier lowStockNotifier;
+    private final ReservationMapper reservationMapper;
 
     public ReservationService(
         InventoryRepository inventoryRepository,
         InventoryReservationRepository reservationRepository,
         MovementLedger movementLedger,
-        LowStockNotifier lowStockNotifier) {
-
+        LowStockNotifier lowStockNotifier,
+        ReservationMapper reservationMapper
+    ) {
         this.inventoryRepository = inventoryRepository;
         this.reservationRepository = reservationRepository;
         this.movementLedger = movementLedger;
         this.lowStockNotifier = lowStockNotifier;
+        this.reservationMapper = reservationMapper;
     }
 
     @Transactional
-    public ReservationResponse reserveStock(ReserveRequest request) {
+    public ReservationResponse reserveStock(ReserveRequest request, String idempotencyKey) {
+        String reservationKey = ReservationKeyFactory.getOrGenerateIdempotencyKey(idempotencyKey);
+        ReservationKeyFactory.validateIdempotencyKey(reservationKey);
 
-        if (!request.expiresAt().isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                "Reservation expiry must be in the future");
+        List<InventoryReservation> replay = reservationRepository.findByReservationKey(reservationKey);
+        if (!replay.isEmpty()) {
+            if (!replay.get(0).getOrderId().equals(request.orderId())) {
+                throw new IllegalArgumentException(
+                    "Idempotency key was already used for a different order");
+            }
+            return reservationMapper.toResponse(replay);
         }
 
         if (!reservationRepository.findByOrderId(request.orderId()).isEmpty()) {
-            throw new IllegalArgumentException(
-                "A reservation already exists for order ID: "
-                    + request.orderId());
+            throw new ConflictException(
+                "A reservation already exists for order ID: " + request.orderId());
         }
 
+        Instant expiresAt = Instant.now().plus(request.ttlMinutes(), ChronoUnit.MINUTES);
         List<InventoryReservation> reservations = new ArrayList<>();
 
-        for (ReservationLineRequest line : request.items()) {
-
+        for (ReservationLineRequest line : request.lines()) {
             Inventory inventory = inventoryRepository
-                .findByProductAndSellerForUpdate(
-                    line.productId(), line.sellerId())
-                .orElseThrow(() ->
-                    new StockNotFoundException(
-                        line.productId(), line.sellerId()));
+                .findBySellerAndSkuForUpdate(line.sellerId(), line.sku())
+                .orElseThrow(() -> new StockNotFoundException(line.sellerId(), line.sku()));
 
             if (!Boolean.TRUE.equals(inventory.getActive())) {
                 throw new IllegalStateException(
-                    "Inventory is inactive for product ID: "
-                        + line.productId());
+                    "Inventory is inactive for SKU: " + line.sku());
             }
-
             if (inventory.getAvailableQuantity() < line.quantity()) {
                 throw new InsufficientStockException(
-                    line.productId(),
-                    line.quantity(),
-                    inventory.getAvailableQuantity());
+                    line.sku(), line.quantity(), inventory.getAvailableQuantity());
             }
 
-            inventory.setAvailableQuantity(
-                inventory.getAvailableQuantity() - line.quantity());
-
-            inventory.setReservedQuantity(
-                inventory.getReservedQuantity() + line.quantity());
-
+            inventory.setAvailableQuantity(inventory.getAvailableQuantity() - line.quantity());
+            inventory.setReservedQuantity(inventory.getReservedQuantity() + line.quantity());
             inventoryRepository.save(inventory);
 
-            InventoryReservation reservation =
-                new InventoryReservation();
-
+            InventoryReservation reservation = new InventoryReservation();
+            reservation.setPublicId(UUID.randomUUID());
+            reservation.setReservationKey(reservationKey);
             reservation.setInventory(inventory);
             reservation.setOrderId(request.orderId());
+            reservation.setSku(line.sku());
             reservation.setQuantity(line.quantity());
             reservation.setStatus(ReservationStatus.RESERVED);
-            reservation.setExpiresAt(request.expiresAt());
-
-            InventoryReservation savedReservation =
-                reservationRepository.save(reservation);
-
-            reservations.add(savedReservation);
+            reservation.setExpiresAt(expiresAt);
+            reservations.add(reservationRepository.save(reservation));
 
             movementLedger.record(
                 inventory,
                 MovementType.RESERVED,
                 line.quantity(),
-                String.valueOf(request.orderId()),
+                request.orderId().toString(),
                 null,
                 "Stock reserved for order",
                 null
             );
-
             lowStockNotifier.checkAndNotify(inventory);
         }
 
-        return toReservationResponse(
-            request.orderId(),
-            request.idempotencyKey(),
-            reservations
-        );
+        return reservationMapper.toResponse(reservations);
     }
 
     @Transactional
-    public ReservationResponse commitReservation(Long orderId) {
+    public ReservationResponse commitReservation(UUID reservationId) {
+        InventoryReservation reservation = lock(reservationId);
 
-        List<InventoryReservation> reservations =
-            reservationRepository.findByOrderIdAndStatus(
-                orderId, ReservationStatus.RESERVED);
-
-        if (reservations.isEmpty()) {
-            throw new ReservationNotActiveException(
-                "No active reservation found for order ID: " + orderId);
+        if (reservation.getStatus() == ReservationStatus.COMMITTED) {
+            return reservationMapper.toResponse(List.of(reservation));
+        }
+        requireReserved(reservation);
+        if (!reservation.getExpiresAt().isAfter(Instant.now())) {
+            throw new ReservationNotActiveException(reservationId, "EXPIRED");
         }
 
-        for (InventoryReservation reservation : reservations) {
+        Inventory inventory = inventoryRepository
+            .findByIdForUpdate(reservation.getInventory().getId())
+            .orElseThrow(() -> new StockNotFoundException(reservation.getInventory().getId()));
 
-            if (!reservation.getExpiresAt().isAfter(LocalDateTime.now())) {
-                throw new ReservationNotActiveException(
-                    reservation.getId(), "EXPIRED");
-            }
+        int quantity = reservation.getQuantity();
+        inventory.setTotalQuantity(inventory.getTotalQuantity() - quantity);
+        inventory.setReservedQuantity(inventory.getReservedQuantity() - quantity);
+        inventoryRepository.save(inventory);
 
-            Inventory inventory = inventoryRepository
-                .findByIdForUpdate(reservation.getInventory().getId())
-                .orElseThrow(() ->
-                    new StockNotFoundException(
-                        reservation.getInventory().getId()));
+        reservation.setStatus(ReservationStatus.COMMITTED);
+        reservationRepository.save(reservation);
 
-            int quantity = reservation.getQuantity();
-
-            inventory.setTotalQuantity(
-                inventory.getTotalQuantity() - quantity);
-
-            inventory.setReservedQuantity(
-                inventory.getReservedQuantity() - quantity);
-
-            inventoryRepository.save(inventory);
-
-            reservation.setStatus(ReservationStatus.COMMITTED);
-            reservationRepository.save(reservation);
-
-            movementLedger.record(
-                inventory,
-                MovementType.STOCK_OUT,
-                quantity,
-                String.valueOf(orderId),
-                null,
-                "Reserved stock committed for order",
-                null
-            );
-        }
-
-        return toReservationResponse(
-            orderId,
+        movementLedger.record(
+            inventory,
+            MovementType.STOCK_OUT,
+            quantity,
+            reservation.getOrderId().toString(),
             null,
-            reservationRepository.findByOrderId(orderId)
+            "Reserved stock committed for order",
+            null
         );
+
+        return reservationMapper.toResponse(List.of(reservation));
     }
 
     @Transactional
-    public ReservationResponse releaseReservation(
-        Long orderId, String reason) {
+    public ReservationResponse releaseReservation(UUID reservationId, String reason) {
+        InventoryReservation reservation = lock(reservationId);
 
-        List<InventoryReservation> reservations =
-            reservationRepository.findByOrderIdAndStatus(
-                orderId, ReservationStatus.RESERVED);
+        if (reservation.getStatus() == ReservationStatus.RELEASED) {
+            return reservationMapper.toResponse(List.of(reservation));
+        }
+        if (reservation.getStatus() == ReservationStatus.COMMITTED) {
+            throw new ReservationNotActiveException(reservationId, "COMMITTED");
+        }
+        requireReserved(reservation);
 
-        if (reservations.isEmpty()) {
+        Inventory inventory = inventoryRepository
+            .findByIdForUpdate(reservation.getInventory().getId())
+            .orElseThrow(() -> new StockNotFoundException(reservation.getInventory().getId()));
+
+        int quantity = reservation.getQuantity();
+        inventory.setReservedQuantity(inventory.getReservedQuantity() - quantity);
+        inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
+        inventoryRepository.save(inventory);
+
+        reservation.setStatus(ReservationStatus.RELEASED);
+        reservationRepository.save(reservation);
+
+        movementLedger.record(
+            inventory,
+            MovementType.RELEASED,
+            quantity,
+            reservation.getOrderId().toString(),
+            null,
+            reason,
+            null
+        );
+        lowStockNotifier.checkAndNotify(inventory);
+
+        return reservationMapper.toResponse(List.of(reservation));
+    }
+
+    @Transactional
+    public ReservationResponse commitReservationsForOrder(UUID orderId) {
+        List<InventoryReservation> reserved = reservationRepository
+            .findByOrderIdAndStatus(orderId, ReservationStatus.RESERVED);
+        if (reserved.isEmpty()) {
             throw new ReservationNotActiveException(
                 "No active reservation found for order ID: " + orderId);
         }
-
-        for (InventoryReservation reservation : reservations) {
-
-            Inventory inventory = inventoryRepository
-                .findByIdForUpdate(reservation.getInventory().getId())
-                .orElseThrow(() ->
-                    new StockNotFoundException(
-                        reservation.getInventory().getId()));
-
-            int quantity = reservation.getQuantity();
-
-            inventory.setReservedQuantity(
-                inventory.getReservedQuantity() - quantity);
-
-            inventory.setAvailableQuantity(
-                inventory.getAvailableQuantity() + quantity);
-
-            inventoryRepository.save(inventory);
-
-            reservation.setStatus(ReservationStatus.RELEASED);
-            reservationRepository.save(reservation);
-
-            movementLedger.record(
-                inventory,
-                MovementType.RELEASED,
-                quantity,
-                String.valueOf(orderId),
-                null,
-                reason,
-                null
-            );
-
-            lowStockNotifier.checkAndNotify(inventory);
+        List<InventoryReservation> committed = new ArrayList<>();
+        for (InventoryReservation reservation : reserved) {
+            committed.add(commitOne(reservation));
         }
+        return reservationMapper.toResponse(committed);
+    }
 
-        return toReservationResponse(
-            orderId,
-            null,
-            reservationRepository.findByOrderId(orderId)
-        );
+    @Transactional
+    public ReservationResponse releaseReservationsForOrder(UUID orderId, String reason) {
+        List<InventoryReservation> reserved = reservationRepository
+            .findByOrderIdAndStatus(orderId, ReservationStatus.RESERVED);
+        if (reserved.isEmpty()) {
+            // Compensation is retried. No active row is a success, not an error.
+            return new ReservationResponse(orderId, "NONE", null, List.of());
+        }
+        List<InventoryReservation> released = new ArrayList<>();
+        for (InventoryReservation reservation : reserved) {
+            released.add(releaseOne(reservation, reason));
+        }
+        return reservationMapper.toResponse(released);
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationResponse getReservation(UUID reservationId) {
+        InventoryReservation reservation = reservationRepository
+            .findByPublicId(reservationId)
+            .orElseThrow(() -> new ReservationNotActiveException(reservationId));
+        return reservationMapper.toResponse(List.of(reservation));
     }
 
     @Transactional
     public int expireReservations() {
-
-        List<InventoryReservation> expiredReservations =
-            reservationRepository.findByStatusAndExpiresAtBefore(
-                ReservationStatus.RESERVED,
-                LocalDateTime.now());
-
-        int expiredCount = 0;
-
-        for (InventoryReservation reservation : expiredReservations) {
-
-            Inventory inventory = inventoryRepository
-                .findByIdForUpdate(reservation.getInventory().getId())
-                .orElseThrow(() ->
-                    new StockNotFoundException(
-                        reservation.getInventory().getId()));
-
-            int quantity = reservation.getQuantity();
-
-            inventory.setReservedQuantity(
-                inventory.getReservedQuantity() - quantity);
-
-            inventory.setAvailableQuantity(
-                inventory.getAvailableQuantity() + quantity);
-
-            inventoryRepository.save(inventory);
-
-            reservation.setStatus(ReservationStatus.EXPIRED);
-            reservationRepository.save(reservation);
-
-            movementLedger.record(
-                inventory,
-                MovementType.RELEASED,
-                quantity,
-                String.valueOf(reservation.getOrderId()),
-                null,
-                "Reservation expired automatically",
-                null
-            );
-
-            lowStockNotifier.checkAndNotify(inventory);
-
-            expiredCount++;
+        List<InventoryReservation> expired = reservationRepository
+            .findByStatusAndExpiresAtBefore(ReservationStatus.RESERVED, Instant.now());
+        int count = 0;
+        for (InventoryReservation reservation : expired) {
+            releaseOne(reservation, "Reservation expired automatically");
+            count++;
         }
-
-        return expiredCount;
+        return count;
     }
 
-    @Transactional(readOnly = true)
-    public ReservationResponse getReservation(Long orderId) {
+    private InventoryReservation lock(UUID reservationId) {
+        return reservationRepository.findByPublicIdForUpdate(reservationId)
+            .orElseThrow(() -> new ReservationNotActiveException(reservationId));
+    }
 
-        List<InventoryReservation> reservations =
-            reservationRepository.findByOrderId(orderId);
-
-        if (reservations.isEmpty()) {
+    private void requireReserved(InventoryReservation reservation) {
+        if (reservation.getStatus() != ReservationStatus.RESERVED) {
             throw new ReservationNotActiveException(
-                "Reservation not found for order ID: " + orderId);
+                reservation.getPublicId(), reservation.getStatus().name());
         }
-
-        return toReservationResponse(orderId, null, reservations);
     }
 
-    private ReservationResponse toReservationResponse(
-        Long orderId,
-        String idempotencyKey,
-        List<InventoryReservation> reservations) {
+    private InventoryReservation commitOne(InventoryReservation reservation) {
+        if (!reservation.getExpiresAt().isAfter(Instant.now())) {
+            throw new ReservationNotActiveException(
+                reservation.getPublicId(), "EXPIRED");
+        }
+        Inventory inventory = inventoryRepository
+            .findByIdForUpdate(reservation.getInventory().getId())
+            .orElseThrow(() -> new StockNotFoundException(reservation.getInventory().getId()));
 
-        List<ReservationLineResponse> items = reservations.stream()
-            .map(reservation -> {
-                Inventory inventory = reservation.getInventory();
+        int quantity = reservation.getQuantity();
+        inventory.setTotalQuantity(inventory.getTotalQuantity() - quantity);
+        inventory.setReservedQuantity(inventory.getReservedQuantity() - quantity);
+        inventoryRepository.save(inventory);
 
-                return new ReservationLineResponse(
-                    reservation.getId(),
-                    inventory.getId(),
-                    inventory.getProductId(),
-                    inventory.getSellerId(),
-                    inventory.getSku(),
-                    reservation.getQuantity(),
-                    reservation.getStatus(),
-                    reservation.getExpiresAt()
-                );
-            })
-            .toList();
+        reservation.setStatus(ReservationStatus.COMMITTED);
+        reservationRepository.save(reservation);
 
-        ReservationStatus overallStatus = reservations.stream()
-            .map(InventoryReservation::getStatus)
-            .distinct()
-            .count() == 1
-            ? reservations.get(0).getStatus()
-            : null;
-
-        LocalDateTime createdAt = reservations.stream()
-            .map(InventoryReservation::getCreatedAt)
-            .min(LocalDateTime::compareTo)
-            .orElse(null);
-
-        LocalDateTime expiresAt = reservations.stream()
-            .map(InventoryReservation::getExpiresAt)
-            .min(LocalDateTime::compareTo)
-            .orElse(null);
-
-        return new ReservationResponse(
-            orderId,
-            idempotencyKey,
-            overallStatus,
-            items,
-            createdAt,
-            expiresAt
+        movementLedger.record(
+            inventory,
+            MovementType.STOCK_OUT,
+            quantity,
+            reservation.getOrderId().toString(),
+            null,
+            "Reserved stock committed for order",
+            null
         );
+        return reservation;
+    }
+
+    private InventoryReservation releaseOne(InventoryReservation reservation, String reason) {
+        Inventory inventory = inventoryRepository
+            .findByIdForUpdate(reservation.getInventory().getId())
+            .orElseThrow(() -> new StockNotFoundException(reservation.getInventory().getId()));
+
+        int quantity = reservation.getQuantity();
+        inventory.setReservedQuantity(inventory.getReservedQuantity() - quantity);
+        inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
+        inventoryRepository.save(inventory);
+
+        reservation.setStatus(ReservationStatus.RELEASED);
+        reservationRepository.save(reservation);
+
+        movementLedger.record(
+            inventory,
+            MovementType.RELEASED,
+            quantity,
+            reservation.getOrderId().toString(),
+            null,
+            reason,
+            null
+        );
+        lowStockNotifier.checkAndNotify(inventory);
+        return reservation;
     }
 }

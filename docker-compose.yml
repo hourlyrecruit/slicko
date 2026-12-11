@@ -24,6 +24,7 @@ x-service-env: &svc-env
   EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
   EUREKA_PREFER_IP: "true"
   SWAGGER_ENABLED: "true"
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
   JAVA_TOOL_OPTIONS: --sun-misc-unsafe-memory-access=allow
 
 x-service-deps: &svc-deps
@@ -201,7 +202,6 @@ services:
       <<: *svc-env
       CATALOG_URL: http://catalog-service:8084
       PAYMENT_URL: http://payment-service:8088
-      PAYMENT_INTERNAL_TOKEN: ${PAYMENT_INTERNAL_TOKEN:-}
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -211,10 +211,10 @@ services:
     ports: ["8088:8088"]
     environment:
       <<: *svc-env
+      PAYMENT_GATEWAY_MODE: ${PAYMENT_GATEWAY_MODE:-razorpay}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
-      PAYMENT_INTERNAL_TOKEN: ${PAYMENT_INTERNAL_TOKEN:-}
       ORDER_SERVICE_URL: http://order-service:8087
     depends_on:
       <<: *svc-deps

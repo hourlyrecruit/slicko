@@ -27,6 +27,7 @@ public class CorrelationIdGlobalFilter implements WebFilter, Ordered {
                 .headers(h -> {
                     h.set(HEADER, cid);
                     h.remove("X-Internal-Token");
+                    h.remove("X-Internal-Service-Token");
                     h.remove("X-User-Id");
                     h.remove("X-Caller-Service");
                 }).build();

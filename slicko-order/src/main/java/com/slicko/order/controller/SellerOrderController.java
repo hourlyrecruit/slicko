@@ -1,5 +1,6 @@
 package com.slicko.order.controller;
 
+import com.slicko.order.client.SellerClient;
 import com.slicko.order.dto.request.SellerStatusRequest;
 import com.slicko.order.dto.response.ApiResponse;
 import com.slicko.order.dto.response.SellerOrderResponse;
@@ -34,6 +35,7 @@ public class SellerOrderController {
     private final SellerOrderRepository sellerOrderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderStateMachine orderStateMachine;
+    private final SellerClient sellerClient;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -43,7 +45,7 @@ public class SellerOrderController {
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        UUID sellerId = UUID.fromString(jwt.getClaimAsString("sellerId"));
+        UUID sellerId = sellerClient.sellerId(jwt);
         Pageable pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<SellerOrder> result = status == null
             ? sellerOrderRepository.findBySellerId(sellerId, pageable)
@@ -57,7 +59,7 @@ public class SellerOrderController {
         @PathVariable UUID sellerOrderId,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        UUID sellerId = UUID.fromString(jwt.getClaimAsString("sellerId"));
+        UUID sellerId = sellerClient.sellerId(jwt);
         SellerOrder sellerOrder = sellerOrderRepository.findByPublicIdAndSellerId(sellerOrderId, sellerId)
             .orElseThrow(() -> new ResourceNotFoundException("Seller order not found"));
         return ResponseEntity.ok(new ApiResponse<>(toResponse(sellerOrder),
@@ -71,7 +73,7 @@ public class SellerOrderController {
         @Valid @RequestBody SellerStatusRequest request,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        UUID sellerId = UUID.fromString(jwt.getClaimAsString("sellerId"));
+        UUID sellerId = sellerClient.sellerId(jwt);
         SellerOrder sellerOrder = sellerOrderRepository.findByPublicIdAndSellerId(sellerOrderId, sellerId)
             .orElseThrow(() -> new ResourceNotFoundException("Seller order not found"));
         UUID actorId = UUID.fromString(jwt.getSubject());
@@ -87,7 +89,7 @@ public class SellerOrderController {
         @PathVariable UUID sellerOrderId,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        UUID sellerId = UUID.fromString(jwt.getClaimAsString("sellerId"));
+        UUID sellerId = sellerClient.sellerId(jwt);
         SellerOrder sellerOrder = sellerOrderRepository.findByPublicIdAndSellerId(sellerOrderId, sellerId)
             .orElseThrow(() -> new ResourceNotFoundException("Seller order not found"));
         if (sellerOrder.getStatus() != SellerOrderStatus.CONFIRMED

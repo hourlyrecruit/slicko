@@ -1,5 +1,6 @@
 package com.slicko.catalog.config;
 
+import com.slicko.common.security.InternalServiceAuthenticationFilter;
 import com.slicko.common.security.SlickoJwtConverter;
 import com.slicko.common.security.SlickoSecurityExceptionHandler;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, InternalServiceAuthenticationFilter internalFilter) throws Exception {
         SlickoSecurityExceptionHandler handler = new SlickoSecurityExceptionHandler();
         return http
             .csrf(AbstractHttpConfigurer::disable)
@@ -57,6 +58,7 @@ public class SecurityConfig {
             )
             .oauth2ResourceServer(oauth2 -> oauth2
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(new SlickoJwtConverter())))
+            .addFilterAfter(internalFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e -> {
                 e.authenticationEntryPoint(handler);
                 e.accessDeniedHandler(handler);

@@ -11,17 +11,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class SignatureVerifier {
     private final PaymentProperties.Razorpay properties;
+    private final boolean stubMode;
 
     public SignatureVerifier(PaymentProperties paymentProperties) {
         this.properties = paymentProperties.razorpay();
+        this.stubMode = paymentProperties.stubMode();
     }
 
     public boolean verifyCheckout(String orderId, String paymentId, String signature) {
-        return verify(properties.keySecret(), orderId + "|" + paymentId, signature);
+        String secret = stubMode ? StubPaymentGatewayClient.KEY_SECRET : properties.keySecret();
+        return verify(secret, orderId + "|" + paymentId, signature);
     }
 
     public boolean verifyWebhook(byte[] body, String signature) {
-        return verify(properties.webhookSecret(), body, signature);
+        String secret = stubMode ? StubPaymentGatewayClient.WEBHOOK_SECRET : properties.webhookSecret();
+        return verify(secret, body, signature);
     }
 
     private boolean verify(String secret, String message, String signature) {

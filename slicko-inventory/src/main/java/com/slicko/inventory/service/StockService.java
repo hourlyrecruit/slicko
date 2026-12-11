@@ -13,6 +13,8 @@ import com.slicko.inventory.repository.InventoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 @Service
 public class StockService {
 
@@ -33,11 +35,12 @@ public class StockService {
     @Transactional
     public StockResponse createStock(CreateStockRequest request) {
 
-        if (inventoryRepository.existsByProductIdAndSellerId(
-            request.productId(), request.sellerId())) {
+        if (inventoryRepository.existsBySellerIdAndSku(
+            request.sellerId(), request.sku())) {
 
             throw new DuplicateStockException(
-                request.productId(), request.sellerId());
+                "Inventory already exists for seller ID: " + request.sellerId()
+                    + " and SKU: " + request.sku());
         }
 
         if (inventoryRepository.findBySku(request.sku()).isPresent()) {
@@ -106,7 +109,7 @@ public class StockService {
 
             if (inventory.getAvailableQuantity() < quantity) {
                 throw new InsufficientStockException(
-                    inventory.getProductId(),
+                    inventory.getSku(),
                     quantity,
                     inventory.getAvailableQuantity());
             }
@@ -149,7 +152,7 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public StockResponse getStockByProductAndSeller(
-        Long productId, Long sellerId) {
+        UUID productId, UUID sellerId) {
 
         Inventory inventory = inventoryRepository
             .findByProductIdAndSellerId(productId, sellerId)

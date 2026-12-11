@@ -58,12 +58,18 @@ public class SagaOrchestrator {
     public void recoverPendingSagas() {
         List<SagaState> pendingSagas =
             sagaRepository.findByStatusInOrderByUpdatedAtAsc(
-                List.of(SagaStatus.STARTED, SagaStatus.IN_PROGRESS)
+                List.of(SagaStatus.STARTED, SagaStatus.IN_PROGRESS, SagaStatus.COMPENSATING)
             );
 
         for (SagaState saga : pendingSagas) {
             try {
-                execute(saga.getSagaId());
+                if (saga.getStatus() == SagaStatus.COMPENSATING
+                    || saga.getCurrentStep() == SagaStep.COMPENSATING) {
+                    // A failed compensation is retried: release by order is idempotent.
+                    compensate(saga.getSagaId(), saga.getLastError());
+                } else {
+                    execute(saga.getSagaId());
+                }
             } catch (Exception exception) {
                 log.error(
                     "Saga recovery failed. sagaId={}",
@@ -83,10 +89,16 @@ public class SagaOrchestrator {
 
         updateCompensating(sagaId, reason);
 
+        SagaStep stepBefore = getSaga(sagaId).getCurrentStep();
+
         try {
-            if (saga.getCurrentStep() == SagaStep.INVENTORY_RESERVED
-                || saga.getCurrentStep() == SagaStep.PAYMENT_CREATED
-                || saga.getCurrentStep() == SagaStep.AWAITING_PAYMENT) {
+            // Release by order is safe on retry, and covers a reserve whose
+            // response was lost before the step was recorded. It must also run
+            // when compensate() is retried from the COMPENSATING step itself.
+            if (stepBefore == SagaStep.INVENTORY_RESERVED
+                || stepBefore == SagaStep.PAYMENT_CREATED
+                || stepBefore == SagaStep.AWAITING_PAYMENT
+                || stepBefore == SagaStep.COMPENSATING) {
 
                 sagaOperations.releaseInventory(sagaId);
             }

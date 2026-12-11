@@ -33,7 +33,8 @@
 | `ORDER_SERVICE_URL` | `http://localhost:8087` | Order payment-context endpoint |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | — | Provider credentials (secret store, never committed) |
 | `RAZORPAY_WEBHOOK_SECRET` | — | Webhook signature secret |
-| `PAYMENT_INTERNAL_TOKEN` | — | Shared secret required for Order-to-Payment internal calls; configure in both services |
+| `PAYMENT_GATEWAY_MODE` | `razorpay` | Set to `stub` for a local test mode with no Razorpay calls. See Local stub mode below |
+| `INTERNAL_SERVICE_TOKEN` | — | Shared secret for `/internal/**` calls on every service; same 32+ character value everywhere. Missing or short fails closed (401) |
 | `PAYMENT_KAFKA_TOPIC` | `slicko.payment.payment.v1` | Payment event topic |
 | `SWAGGER_ENABLED` | `true` | OpenAPI document and Swagger UI |
 
@@ -61,6 +62,19 @@ Implemented HTTP routes:
 **Produces:** `PAYMENT_INITIATED`, `PAYMENT_SUCCESSFUL`, `PAYMENT_FAILED`, `PAYMENT_EXPIRED`, `REFUND_INITIATED`, `REFUND_COMPLETED`, `REFUND_FAILED`
 
 **Consumes:** `ORDER_CANCELLED`, `ORDER_REFUND_PENDING`
+
+## Local stub mode (no Razorpay credentials)
+
+Set `PAYMENT_GATEWAY_MODE=stub` when you start the payment service. The service then uses an in-memory stub instead of Razorpay. It makes no network call and moves no money. Without this setting the service uses the real Razorpay client and fails when the Razorpay keys are empty.
+
+In stub mode:
+
+- `POST /internal/v1/payments` creates a local order with an id like `order_<14 hex chars>`.
+- The checkout response carries key id `rzp_test_local_stub`.
+- To finish a payment in a local test, use the payment id `pay_<first 14 hex chars of sha256(gatewayOrderId)>` and sign `gatewayOrderId|paymentId` with HmacSHA256 and the key `local-stub-key-secret`. Send that signature to `POST /api/v1/payments/{paymentId}/verify` with the customer token. The stub payment is captured, so verification returns `CAPTURED` and the service emits `PAYMENT_SUCCESSFUL`.
+- The webhook secret in stub mode is `local-stub-webhook-secret`.
+
+The mode is off by default. The service refuses to start in stub mode under the `prod` or `production` Spring profile. It is for local tests only, never for a live environment.
 
 ## Build and run
 

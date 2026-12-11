@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.Map;
+import java.util.UUID;
 
 @FeignClient(
     name = "slicko-seller",
@@ -18,7 +19,7 @@ public interface SellerServiceClient {
      */
     @GetMapping("/{sellerId}")
     Map<String, Object> getSellerById(
-        @PathVariable("sellerId") Long sellerId
+        @PathVariable("sellerId") UUID sellerId
     );
 
     /**
@@ -26,7 +27,7 @@ public interface SellerServiceClient {
      */
     @GetMapping("/{sellerId}/status")
     Map<String, Object> getSellerStatus(
-        @PathVariable("sellerId") Long sellerId
+        @PathVariable("sellerId") UUID sellerId
     );
 
     /**
@@ -34,6 +35,6 @@ public interface SellerServiceClient {
      */
     @GetMapping("/{sellerId}/eligibility")
     Map<String, Object> checkSellerEligibility(
-        @PathVariable("sellerId") Long sellerId
+        @PathVariable("sellerId") UUID sellerId
     );
 }

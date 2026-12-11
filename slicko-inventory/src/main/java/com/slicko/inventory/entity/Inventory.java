@@ -12,14 +12,15 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(
     name = "inventory",
     uniqueConstraints = {
         @UniqueConstraint(
-            name = "uk_inventory_product_seller",
-            columnNames = {"product_id", "seller_id"}
+            name = "uk_inventory_seller_sku",
+            columnNames = {"seller_id", "sku"}
         )
     },
     indexes = {
@@ -34,10 +35,10 @@ public class Inventory {
     private Long id;
 
     @Column(name = "product_id", nullable = false)
-    private Long productId;
+    private UUID productId;
 
     @Column(name = "seller_id", nullable = false)
-    private Long sellerId;
+    private UUID sellerId;
 
     @Column(name = "sku", nullable = false, length = 100)
     private String sku;
@@ -126,19 +127,19 @@ public class Inventory {
         this.id = id;
     }
 
-    public Long getProductId() {
+    public UUID getProductId() {
         return productId;
     }
 
-    public void setProductId(Long productId) {
+    public void setProductId(UUID productId) {
         this.productId = productId;
     }
 
-    public Long getSellerId() {
+    public UUID getSellerId() {
         return sellerId;
     }
 
-    public void setSellerId(Long sellerId) {
+    public void setSellerId(UUID sellerId) {
         this.sellerId = sellerId;
     }
 

@@ -24,7 +24,8 @@ class RazorpayClientTest {
             new PaymentProperties.Razorpay("https://gateway.test", "key-id", "key-secret", "webhook-secret"),
             new PaymentProperties.OrderService("http://order.test"),
             new PaymentProperties.Outbox("slicko.payment.payment.v1", 1000),
-            new PaymentProperties.Webhooks(1000)
+            new PaymentProperties.Webhooks(1000),
+            "razorpay"
         );
         RazorpayClient client = new RazorpayClient(builder.build(), properties, new ObjectMapper());
 

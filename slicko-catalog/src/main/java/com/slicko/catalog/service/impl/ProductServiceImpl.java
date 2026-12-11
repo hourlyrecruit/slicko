@@ -45,7 +45,8 @@ public class ProductServiceImpl implements ProductService {
     private UUID currentSellerId() {
         var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         UUID userId = UUID.fromString(auth.getName());
-        var resp = sellerClient.checkSellerEligibilityByUser(userId);
+        var envelope = sellerClient.checkSellerEligibilityByUser(userId);
+        var resp = envelope == null ? null : envelope.data();
         if (resp == null || !resp.eligible() || resp.sellerId() == null)
             throw new BadRequestException("Seller is not eligible");
         return resp.sellerId();

@@ -6,28 +6,27 @@ import com.slicko.common.error.SlickoException;
 import com.slicko.payment.dto.PaymentRequests;
 import com.slicko.payment.service.PaymentManagementService;
 import jakarta.validation.Valid;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Internal payment endpoints. The shared
+ * {@code InternalServiceAuthenticationFilter} (slicko-common) already proved
+ * the service token and an allowlisted caller before this controller runs.
+ * This class only adds the narrower per-endpoint caller rule: create and
+ * refund are order-service only; reads also allow commission-service.
+ */
 @RestController
 @RequestMapping("/internal/v1/payments")
 public class InternalPaymentController {
     private final PaymentManagementService service;
-    private final String internalToken;
 
-    public InternalPaymentController(
-        PaymentManagementService service,
-        @Value("${PAYMENT_INTERNAL_TOKEN:}") String internalToken
-    ) {
+    public InternalPaymentController(PaymentManagementService service) {
         this.service = service;
-        this.internalToken = internalToken;
     }
 
     @PostMapping
@@ -35,10 +34,9 @@ public class InternalPaymentController {
         @Valid @RequestBody PaymentRequests.Create request,
         @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @RequestHeader(value = "X-Caller-Service", required = false) String caller,
-        @RequestHeader(value = "X-Internal-Service-Token", required = false) String token,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        requireCaller(caller, token, "order-service");
+        requireCaller(caller, "slicko-order");
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(
             service.create(request, subject(jwt), key)));
     }
@@ -46,20 +44,18 @@ public class InternalPaymentController {
     @GetMapping("/{paymentId}")
     public ApiResponse<?> get(
         @PathVariable UUID paymentId,
-        @RequestHeader(value = "X-Caller-Service", required = false) String caller,
-        @RequestHeader(value = "X-Internal-Service-Token", required = false) String token
+        @RequestHeader(value = "X-Caller-Service", required = false) String caller
     ) {
-        requireCaller(caller, token, "order-service", "commission-service");
+        requireCaller(caller, "slicko-order", "slicko-commission");
         return ApiResponse.of(service.getInternal(paymentId));
     }
 
     @GetMapping("/by-order/{orderId}")
     public ApiResponse<?> byOrder(
         @PathVariable UUID orderId,
-        @RequestHeader(value = "X-Caller-Service", required = false) String caller,
-        @RequestHeader(value = "X-Internal-Service-Token", required = false) String token
+        @RequestHeader(value = "X-Caller-Service", required = false) String caller
     ) {
-        requireCaller(caller, token, "order-service", "commission-service");
+        requireCaller(caller, "slicko-order", "slicko-commission");
         return ApiResponse.of(service.getByOrder(orderId));
     }
 
@@ -69,20 +65,14 @@ public class InternalPaymentController {
         @Valid @RequestBody PaymentRequests.Refund request,
         @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @RequestHeader(value = "X-Caller-Service", required = false) String caller,
-        @RequestHeader(value = "X-Internal-Service-Token", required = false) String token,
         @AuthenticationPrincipal Jwt jwt
     ) {
-        requireCaller(caller, token, "order-service");
+        requireCaller(caller, "slicko-order");
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(
             service.refund(paymentId, request, key, optionalSubject(jwt))));
     }
 
-    private void requireCaller(String caller, String supplied, String... allowed) {
-        if (internalToken.length() < 32 || supplied == null
-            || !MessageDigest.isEqual(internalToken.getBytes(StandardCharsets.UTF_8),
-                supplied.getBytes(StandardCharsets.UTF_8))) {
-            throw new SlickoException(ErrorCode.FORBIDDEN, "Internal service authentication failed");
-        }
+    private void requireCaller(String caller, String... allowed) {
         if (caller == null) {
             throw new SlickoException(ErrorCode.FORBIDDEN, "Calling service is not authorized");
         }

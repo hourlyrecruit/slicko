@@ -227,7 +227,11 @@ acknowledgement. Topic and event names are constants in `slicko-common`.
 ## 11. Environment variables
 
 Copy [`.env.example`](.env.example) to `.env` (git-ignored). The template covers datastores, the JWKS URI,
-Razorpay, and storage/email. Secrets belong in a managed secret store in any deployed environment.
+Razorpay, internal service authentication, and storage/email. Secrets belong in a managed secret store in any deployed environment.
+
+`INTERNAL_SERVICE_TOKEN` is required for service-to-service calls. Set the same random value (32+ characters)
+on every service, for example with `openssl rand -hex 32`. If the value is missing or short, internal calls
+fail with 401. In Docker, `.env` supplies one value and `docker-compose.yml` passes it to all 11 business services.
 
 ## 12. Local development workflow
 

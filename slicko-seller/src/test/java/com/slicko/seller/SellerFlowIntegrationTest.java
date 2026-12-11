@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.slicko.seller.config.InternalCallerFilter;
+import com.slicko.common.security.InternalServiceAuthenticationFilter;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +42,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "eureka.client.enabled=false",
         "spring.kafka.listener.auto-startup=false",
         "slicko.outbox.relay-initial-delay-ms=3600000",
-        "slicko.outbox.relay-interval-ms=3600000"
+        "slicko.outbox.relay-interval-ms=3600000",
+        "INTERNAL_SERVICE_TOKEN=test-internal-token-0123456789abcdef"
 })
 @Testcontainers
 class SellerFlowIntegrationTest {
@@ -86,7 +87,7 @@ class SellerFlowIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private InternalCallerFilter internalCallerFilter;
+    private InternalServiceAuthenticationFilter internalCallerFilter;
 
     private MockMvc mockMvc;
 
@@ -216,7 +217,7 @@ class SellerFlowIntegrationTest {
                 String.class, seller.sellerId())).isEqualTo("POLICY_VIOLATION");
 
         mockMvc.perform(get("/internal/v1/sellers/{id}/eligibility", seller.sellerId())
-                        .header("X-Caller-Service", "order-service").with(customer(seller.userId())))
+                        .header("X-Caller-Service", "slicko-order").header("X-Internal-Service-Token", "test-internal-token-0123456789abcdef").with(customer(seller.userId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.eligible").value(false))
                 .andExpect(jsonPath("$.data.reasons[0]").value("SELLER_SUSPENDED"));
@@ -269,24 +270,24 @@ class SellerFlowIntegrationTest {
         approve(seller.sellerId(), admin);
 
         mockMvc.perform(get("/internal/v1/sellers/{id}/eligibility", seller.sellerId())
-                        .header("X-Caller-Service", "order-service").with(customer(seller.userId())))
+                        .header("X-Caller-Service", "slicko-order").header("X-Internal-Service-Token", "test-internal-token-0123456789abcdef").with(customer(seller.userId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.eligible").value(true))
                 .andExpect(jsonPath("$.data.status").value("APPROVED"));
 
         mockMvc.perform(get("/internal/v1/sellers/{id}/eligibility", seller.sellerId())
                         .with(customer(seller.userId())))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("CALLER_NOT_ALLOWED"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
         mockMvc.perform(get("/internal/v1/sellers/by-user/{id}/eligibility", UUID.randomUUID())
-                        .header("X-Caller-Service", "order-service").with(customer(UUID.randomUUID())))
+                        .header("X-Caller-Service", "slicko-order").header("X-Internal-Service-Token", "test-internal-token-0123456789abcdef").with(customer(UUID.randomUUID())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("NONE"))
                 .andExpect(jsonPath("$.data.eligible").value(false));
 
         mockMvc.perform(post("/internal/v1/sellers/eligibility/bulk")
-                        .header("X-Caller-Service", "order-service").with(customer(seller.userId()))
+                        .header("X-Caller-Service", "slicko-order").header("X-Internal-Service-Token", "test-internal-token-0123456789abcdef").with(customer(seller.userId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerIds\":[\"" + seller.sellerId() + "\",\"" + UUID.randomUUID() + "\"]}"))
                 .andExpect(status().isOk())

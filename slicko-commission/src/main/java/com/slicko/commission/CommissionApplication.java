@@ -12,7 +12,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * Reference: docs/slicko/02-SERVICE-DOCUMENTATION/commission-service.md
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.slicko.commission"})
 public class CommissionApplication {
     public static void main(String[] args) { SpringApplication.run(CommissionApplication.class, args); }
 }

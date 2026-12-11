@@ -16,12 +16,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
 public class CatalogInternalServiceImpl implements CatalogInternalService {
+
+    private static final Logger log = LoggerFactory.getLogger(CatalogInternalServiceImpl.class);
 
     private final ProductVariantRepository variantRepository;
     private final ProductImageRepository imageRepository;
@@ -72,8 +76,11 @@ public class CatalogInternalServiceImpl implements CatalogInternalService {
         }
         SellerEligibilityResponse eligibility = null;
         try {
-            eligibility = sellerClient.checkSellerEligibility(sellerId);
-        } catch (Exception ignored) {
+            var envelope = sellerClient.checkSellerEligibility(sellerId);
+            eligibility = envelope == null ? null : envelope.data();
+        } catch (Exception exception) {
+            // Keep the fail-closed behaviour, but do not hide the cause.
+            log.warn("Seller eligibility check failed for seller {}: {}", sellerId, exception.toString());
         }
         if (eligibility == null || !eligibility.eligible()) {
             return reject(sku, "SELLER_NOT_ELIGIBLE", sellerId);

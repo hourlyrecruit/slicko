@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.Map;
+import java.util.UUID;
 
 @FeignClient(
     name = "slicko-catalog",
@@ -18,7 +19,7 @@ public interface CatalogServiceClient {
      */
     @GetMapping("/products/{productId}")
     Map<String, Object> getProductById(
-        @PathVariable("productId") Long productId
+        @PathVariable("productId") UUID productId
     );
 
     /**

@@ -83,6 +83,7 @@ class UserIntegrationTest {
         // kafka not used
         r.add("server.port", () -> "28082");
         r.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> "http://localhost:" + jwksPort + "/.well-known/jwks.json");
+        r.add("INTERNAL_SERVICE_TOKEN", () -> "test-internal-token-0123456789abcdef");
         r.add("eureka.client.enabled", () -> "false");
         r.add("spring.cloud.discovery.enabled", () -> "false");
         r.add("outbox.relay.enabled", () -> "false");
@@ -116,6 +117,13 @@ class UserIntegrationTest {
         HttpHeaders h = new HttpHeaders();
         h.setContentType(MediaType.APPLICATION_JSON);
         if (token != null) h.setBearerAuth(token);
+        return h;
+    }
+
+    private HttpHeaders internalHeaders(String token) {
+        HttpHeaders h = jsonHeaders(token);
+        h.set("X-Caller-Service", "slicko-order");
+        h.set("X-Internal-Service-Token", "test-internal-token-0123456789abcdef");
         return h;
     }
 
@@ -307,7 +315,7 @@ class UserIntegrationTest {
 
         // matching subject -> 200
         ResponseEntity<Map> ok = rest.exchange(url("/internal/v1/users/" + authUserId + "/addresses/" + addrId),
-                HttpMethod.GET, new HttpEntity<>(jsonHeaders(token)), Map.class);
+                HttpMethod.GET, new HttpEntity<>(internalHeaders(token)), Map.class);
         assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // mismatched subject -> 404
@@ -315,7 +323,7 @@ class UserIntegrationTest {
         profileService.createFromRegistration(other, "other-" + UUID.randomUUID() + "@example.com", "Other", "User");
         String otherToken = mintToken(other, List.of());
         ResponseEntity<Map> bad = rest.exchange(url("/internal/v1/users/" + authUserId + "/addresses/" + addrId),
-                HttpMethod.GET, new HttpEntity<>(jsonHeaders(otherToken)), Map.class);
+                HttpMethod.GET, new HttpEntity<>(internalHeaders(otherToken)), Map.class);
         assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 

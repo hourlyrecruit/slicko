@@ -48,7 +48,7 @@ public class PaymentEventListener {
             switch (status) {
 
                 case "SUCCESS", "SUCCEEDED", "COMPLETED" -> {
-                    reservationService.commitReservation(event.orderId());
+                    reservationService.commitReservationsForOrder(event.orderId());
 
                     log.info(
                         "Inventory committed for paid order: {}",
@@ -57,7 +57,7 @@ public class PaymentEventListener {
                 }
 
                 case "FAILED", "CANCELLED", "CANCELED" -> {
-                    reservationService.releaseReservation(
+                    reservationService.releaseReservationsForOrder(
                         event.orderId(),
                         "Payment " + status.toLowerCase()
                     );

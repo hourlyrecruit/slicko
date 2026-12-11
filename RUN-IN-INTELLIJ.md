@@ -7,6 +7,7 @@ This guide starts the infrastructure in Docker and the services in IntelliJ IDEA
 - JDK 25 and Maven 3.9+ are installed.
 - Docker Desktop is running.
 - The repo has a `.env` file. It sets the database password (`postgres`) and `DB_PORT=5433`, because a local PostgreSQL service already uses `5432`. If the file is missing, copy `.env.example` to `.env`.
+- Set `INTERNAL_SERVICE_TOKEN` in `.env` to one random value of 32+ characters (for example `openssl rand -hex 32`). Every service reads the same `.env`, so every service gets the same value. If the value is missing or short, service-to-service calls on `/internal/**` fail with 401.
 
 Build once, so `slicko-common` is in the local Maven repository:
 

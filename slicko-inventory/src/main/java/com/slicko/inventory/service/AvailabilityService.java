@@ -8,6 +8,8 @@ import com.slicko.inventory.repository.InventoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 @Service
 public class AvailabilityService {
 
@@ -20,8 +22,8 @@ public class AvailabilityService {
 
     @Transactional(readOnly = true)
     public AvailabilityResponse checkAvailability(
-        Long productId,
-        Long sellerId,
+        UUID productId,
+        UUID sellerId,
         Integer requestedQuantity) {
 
         if (requestedQuantity == null || requestedQuantity <= 0) {

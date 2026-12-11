@@ -1,32 +1,27 @@
-
 package com.slicko.inventory.dto.request;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 public record ReserveRequest(
 
     @NotNull(message = "Order ID is required")
-    @Positive(message = "Order ID must be positive")
-    Long orderId,
+    UUID orderId,
 
-    @NotBlank(message = "Idempotency key is required")
-    @Size(max = 100, message = "Idempotency key cannot exceed 100 characters")
-    String idempotencyKey,
+    @NotNull(message = "Reservation TTL is required")
+    @Min(value = 1, message = "TTL must be at least 1 minute")
+    @Max(value = 1440, message = "TTL cannot exceed 1440 minutes")
+    Integer ttlMinutes,
 
     @NotEmpty(message = "At least one reservation line is required")
     @Valid
-    List<ReservationLineRequest> items,
-
-    @NotNull(message = "Reservation expiry time is required")
-    LocalDateTime expiresAt
+    List<ReservationLineRequest> lines
 
 ) {
 }

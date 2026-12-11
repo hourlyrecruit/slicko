@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/inventory")
 @Validated
@@ -58,8 +60,8 @@ public class InventoryController {
     // Get inventory by product ID and seller ID
     @GetMapping("/product/{productId}/seller/{sellerId}")
     public ResponseEntity<StockResponse> getStockByProductAndSeller(
-        @PathVariable @Min(1) Long productId,
-        @PathVariable @Min(1) Long sellerId) {
+        @PathVariable UUID productId,
+        @PathVariable UUID sellerId) {
 
         StockResponse response =
             stockService.getStockByProductAndSeller(productId, sellerId);
@@ -70,8 +72,8 @@ public class InventoryController {
     // Check available stock
     @GetMapping("/availability")
     public ResponseEntity<AvailabilityResponse> checkAvailability(
-        @RequestParam @Min(1) Long productId,
-        @RequestParam @Min(1) Long sellerId,
+        @RequestParam UUID productId,
+        @RequestParam UUID sellerId,
         @RequestParam @Min(1) Integer quantity) {
 
         AvailabilityResponse response =

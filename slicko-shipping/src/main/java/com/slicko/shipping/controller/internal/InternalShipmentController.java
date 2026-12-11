@@ -10,7 +10,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
-/** Endpoint 14: GET /internal/v1/shipments/by-seller-order/{sellerOrderId} - Order Service only (X-Caller-Service allowlist). */
+/** Endpoint 14: GET /internal/v1/shipments/by-seller-order/{sellerOrderId} - order service only. Token proof is done by the shared filter; this adds the per-endpoint caller rule. */
 @RestController
 @RequestMapping("/internal/v1/shipments")
 public class InternalShipmentController {

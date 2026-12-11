@@ -48,7 +48,7 @@ public class OrderEventListener {
             if ("CANCELLED".equals(status)
                 || "CANCELED".equals(status)) {
 
-                reservationService.releaseReservation(
+                reservationService.releaseReservationsForOrder(
                     event.orderId(),
                     "Order cancelled"
                 );

@@ -25,8 +25,18 @@ public class JwtService {
     }
 
     public String issueAccessToken(UUID userId, List<String> roles, List<String> permissions, long ttlSeconds) {
+        return issueAccessToken(userId, roles, permissions, ttlSeconds, null);
+    }
+
+    /**
+     * Issues an access token. When {@code email} is non-null it is added as the
+     * {@code email} claim, which downstream services (order checkout) read for
+     * the order receipt. Service tokens pass null and carry no email claim.
+     */
+    public String issueAccessToken(UUID userId, List<String> roles, List<String> permissions,
+                                   long ttlSeconds, String email) {
         Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("slicko-auth")
                 .audience(List.of("slicko"))
                 .subject(userId.toString())
@@ -35,10 +45,13 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .claim("roles", roles)
                 .claim("permissions", permissions)
-                .claim("token_type", "access")
-                .build();
+                .claim("token_type", "access");
+        if (email != null && !email.isBlank()) {
+            claims.claim("email", email);
+        }
+        JwtClaimsSet claimsSet = claims.build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(keyHolder.getRsaKey().getKeyID()).build();
-        Jwt jwt = encoder.encode(JwtEncoderParameters.from(header, claims));
+        Jwt jwt = encoder.encode(JwtEncoderParameters.from(header, claimsSet));
         return jwt.getTokenValue();
     }
 

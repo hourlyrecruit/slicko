@@ -14,11 +14,13 @@ import com.slicko.order.enums.OutboxStatus;
 import com.slicko.order.enums.PaymentStatus;
 import com.slicko.order.enums.SellerOrderStatus;
 import com.slicko.order.exception.ResourceNotFoundException;
+import com.slicko.order.repository.OrderItemRepository;
 import com.slicko.order.repository.OrderRepository;
 import com.slicko.order.repository.OutboxEventRepository;
 import com.slicko.order.repository.SagaRepository;
 import com.slicko.order.repository.SellerOrderRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,10 +31,12 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SagaOperationsImpl implements SagaOperations {
     private static final String ORDER_TOPIC = "slicko.order.order.v1";
 
     private final SagaRepository sagaRepository;
+    private final OrderItemRepository orderItemRepository;
     private final OrderRepository orderRepository;
     private final SellerOrderRepository sellerOrderRepository;
     private final InventoryClient inventoryClient;
@@ -45,23 +49,45 @@ public class SagaOperationsImpl implements SagaOperations {
     public void reserveInventory(UUID sagaId) {
         SagaState saga = saga(sagaId);
         Order order = order(saga);
-        List<Map<String, Object>> lines = order.getItems().stream()
+        // Query items directly: the in-memory order.items collection is not populated
+        // by checkout (items are added to their seller order), so it would be empty here.
+        List<Map<String, Object>> lines = orderItemRepository.findByOrder_Id(order.getId()).stream()
             .map(item -> Map.<String, Object>of(
                 "sellerId", item.getSellerId(),
                 "sku", item.getSku(),
                 "quantity", item.getQuantity()))
             .toList();
-        JsonNode response = inventoryClient.reserve(
-            Map.of("orderId", order.getPublicId(), "ttlMinutes", 15, "lines", lines),
-            sagaId.toString());
-        JsonNode data = response == null ? null : response.path("data");
-        if (data == null || data.isMissingNode() || !data.path("reservations").isArray()
-            || data.path("reservations").isEmpty()) {
-            throw new IllegalStateException("Inventory returned an invalid reservation response");
+        try {
+            JsonNode response = inventoryClient.reserve(
+                Map.of("orderId", order.getPublicId(), "ttlMinutes", 15, "lines", lines),
+                sagaId.toString());
+            JsonNode data = response == null ? null : response.path("data");
+            if (data == null || data.isMissingNode() || !data.path("reservations").isArray()
+                || data.path("reservations").isEmpty()) {
+                throw new IllegalStateException("Inventory returned an invalid reservation response");
+            }
+            for (JsonNode reservation : data.path("reservations")) {
+                UUID.fromString(reservation.path("reservationId").asText(""));
+                if (reservation.path("quantity").asInt(0) <= 0) {
+                    throw new IllegalStateException(
+                        "Inventory returned an invalid reservation line");
+                }
+            }
+            saga.setPayload(data.toString());
+            saga.setUpdatedAt(Instant.now());
+            sagaRepository.save(saga);
+
+            // Payment requires the order to be payable (INVENTORY_RESERVED or
+            // PAYMENT_PENDING), so advance the order status after a successful
+            // reserve. Previously the order stayed PENDING and payment rejected it.
+            order.setStatus(OrderStatus.INVENTORY_RESERVED);
+            order.setUpdatedAt(Instant.now());
+            orderRepository.save(order);
+        } catch (RuntimeException exception) {
+            // The reserve may have committed even though the response was lost.
+            releaseReservationAttempt(order);
+            throw exception;
         }
-        saga.setPayload(data.toString());
-        saga.setUpdatedAt(Instant.now());
-        sagaRepository.save(saga);
     }
 
     @Override
@@ -107,16 +133,14 @@ public class SagaOperationsImpl implements SagaOperations {
     @Transactional
     public void releaseInventory(UUID sagaId) {
         SagaState saga = saga(sagaId);
-        JsonNode payload;
+        Order order = order(saga);
         try {
-            payload = objectMapper.readTree(saga.getPayload());
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Could not read checkout reservations", exception);
-        }
-        for (JsonNode reservation : payload.path("reservations")) {
-            inventoryClient.release(
-                UUID.fromString(reservation.path("reservationId").asText()),
-                "CHECKOUT_COMPENSATION");
+            // Release by order, not by each known reservation id: this also covers a reserve
+            // whose response was lost, and it is safe to retry.
+            inventoryClient.releaseByOrder(order.getPublicId(), "CHECKOUT_COMPENSATION");
+        } catch (RuntimeException exception) {
+            throw new IllegalStateException(
+                "Could not release inventory for order " + order.getPublicId(), exception);
         }
     }
 
@@ -150,6 +174,21 @@ public class SagaOperationsImpl implements SagaOperations {
                 .build());
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Could not record checkout compensation event", exception);
+        }
+    }
+
+    private void releaseReservationAttempt(Order order) {
+        try {
+            inventoryClient.releaseByOrder(
+                order.getPublicId(), "CHECKOUT_RESERVE_AMBIGUOUS");
+        } catch (RuntimeException exception) {
+            // The reservation expiry sweeper is the final safety net.
+            log.warn(
+                "Could not release an ambiguous inventory reservation for order {}. "
+                    + "The reservation will expire automatically.",
+                order.getPublicId(),
+                exception
+            );
         }
     }
 

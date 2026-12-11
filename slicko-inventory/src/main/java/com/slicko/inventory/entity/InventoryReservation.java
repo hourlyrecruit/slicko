@@ -1,10 +1,10 @@
-
 package com.slicko.inventory.entity;
 
 import com.slicko.inventory.enums.ReservationStatus;
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(
@@ -21,12 +21,23 @@ public class InventoryReservation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Public reservation id used by the order service to commit or release one line. */
+    @Column(name = "public_id", nullable = false, unique = true, updatable = false)
+    private UUID publicId;
+
+    /** Idempotency key of the reserve request; every line of one request shares it. */
+    @Column(name = "reservation_key", nullable = false, length = 100, updatable = false)
+    private String reservationKey;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "inventory_id", nullable = false)
     private Inventory inventory;
 
-    @Column(name = "order_id", nullable = false)
-    private Long orderId;
+    @Column(name = "order_id", nullable = false, updatable = false)
+    private UUID orderId;
+
+    @Column(name = "sku", nullable = false, length = 100, updatable = false)
+    private String sku;
 
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
@@ -36,55 +47,52 @@ public class InventoryReservation {
     private ReservationStatus status = ReservationStatus.RESERVED;
 
     @Column(name = "expires_at", nullable = false)
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     public InventoryReservation() {
     }
 
     @PrePersist
     protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         this.createdAt = now;
         this.updatedAt = now;
-
+        if (this.publicId == null) {
+            this.publicId = UUID.randomUUID();
+        }
         validate();
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = Instant.now();
         validate();
     }
 
     private void validate() {
         if (quantity == null || quantity <= 0) {
-            throw new IllegalStateException(
-                "Reservation quantity must be greater than zero"
-            );
+            throw new IllegalStateException("Reservation quantity must be greater than zero");
         }
-
         if (orderId == null) {
-            throw new IllegalStateException(
-                "Order ID cannot be null"
-            );
+            throw new IllegalStateException("Order ID cannot be null");
         }
-
+        if (reservationKey == null || reservationKey.isBlank()) {
+            throw new IllegalStateException("Reservation key cannot be null");
+        }
+        if (sku == null || sku.isBlank()) {
+            throw new IllegalStateException("SKU cannot be null");
+        }
         if (expiresAt == null) {
-            throw new IllegalStateException(
-                "Reservation expiry time cannot be null"
-            );
+            throw new IllegalStateException("Reservation expiry time cannot be null");
         }
-
         if (status == null) {
-            throw new IllegalStateException(
-                "Reservation status cannot be null"
-            );
+            throw new IllegalStateException("Reservation status cannot be null");
         }
     }
 
@@ -96,6 +104,22 @@ public class InventoryReservation {
         this.id = id;
     }
 
+    public UUID getPublicId() {
+        return publicId;
+    }
+
+    public void setPublicId(UUID publicId) {
+        this.publicId = publicId;
+    }
+
+    public String getReservationKey() {
+        return reservationKey;
+    }
+
+    public void setReservationKey(String reservationKey) {
+        this.reservationKey = reservationKey;
+    }
+
     public Inventory getInventory() {
         return inventory;
     }
@@ -104,12 +128,20 @@ public class InventoryReservation {
         this.inventory = inventory;
     }
 
-    public Long getOrderId() {
+    public UUID getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(Long orderId) {
+    public void setOrderId(UUID orderId) {
         this.orderId = orderId;
+    }
+
+    public String getSku() {
+        return sku;
+    }
+
+    public void setSku(String sku) {
+        this.sku = sku;
     }
 
     public Integer getQuantity() {
@@ -128,19 +160,19 @@ public class InventoryReservation {
         this.status = status;
     }
 
-    public LocalDateTime getExpiresAt() {
+    public Instant getExpiresAt() {
         return expiresAt;
     }
 
-    public void setExpiresAt(LocalDateTime expiresAt) {
+    public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public Instant getUpdatedAt() {
         return updatedAt;
     }
 }

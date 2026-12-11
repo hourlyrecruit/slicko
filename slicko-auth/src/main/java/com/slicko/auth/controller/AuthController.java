@@ -80,7 +80,7 @@ public class AuthController {
         // resolve roles/perms quickly
         // reuse identity service? build minimal
         var identity = identityQueryService.getIdentity(user.getId());
-        String access = jwtService.issueAccessToken(user.getId(), identity.roles(), identity.permissions(), 900);
+        String access = jwtService.issueAccessToken(user.getId(), identity.roles(), identity.permissions(), 900, user.getEmail());
         TokenResponse res = new TokenResponse(user.getId(), user.getEmail(), user.getStatus().name(),
                 user.isEmailVerified(), identity.roles(), access, rot.refreshToken(), 900);
         return ResponseEntity.ok(ApiResponse.of(res));

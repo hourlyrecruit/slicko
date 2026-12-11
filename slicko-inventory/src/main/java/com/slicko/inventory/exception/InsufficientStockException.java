@@ -1,5 +1,6 @@
-
 package com.slicko.inventory.exception;
+
+import java.util.UUID;
 
 public class InsufficientStockException extends com.slicko.common.error.InsufficientStockException {
 
@@ -8,11 +9,21 @@ public class InsufficientStockException extends com.slicko.common.error.Insuffic
     }
 
     public InsufficientStockException(
-        Long productId,
+        UUID productId,
         Integer requestedQuantity,
         Integer availableQuantity) {
 
         super("Insufficient stock for product ID: " + productId
+            + ". Requested quantity: " + requestedQuantity
+            + ", Available quantity: " + availableQuantity);
+    }
+
+    public InsufficientStockException(
+        String sku,
+        Integer requestedQuantity,
+        Integer availableQuantity) {
+
+        super("Insufficient stock for SKU: " + sku
             + ". Requested quantity: " + requestedQuantity
             + ", Available quantity: " + availableQuantity);
     }

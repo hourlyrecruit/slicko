@@ -2,12 +2,13 @@
 package com.slicko.inventory.dto.response;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 public record StockResponse(
 
     Long id,
-    Long productId,
-    Long sellerId,
+    UUID productId,
+    UUID sellerId,
     String sku,
     Integer totalQuantity,
     Integer reservedQuantity,

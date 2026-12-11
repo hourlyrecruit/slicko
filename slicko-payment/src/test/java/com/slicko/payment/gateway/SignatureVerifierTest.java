@@ -16,7 +16,8 @@ class SignatureVerifierTest {
             new PaymentProperties.Razorpay("https://api.razorpay.com", "key", "checkout-secret", "webhook-secret"),
             new PaymentProperties.OrderService("http://localhost:8089"),
             new PaymentProperties.Outbox("slicko.payment.payment.v1", 1000),
-            new PaymentProperties.Webhooks(1000)
+            new PaymentProperties.Webhooks(1000),
+            "razorpay"
         )
     );
 

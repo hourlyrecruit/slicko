@@ -13,7 +13,7 @@ import com.slicko.payment.client.OrderPaymentContextClient;
 import com.slicko.payment.config.PaymentProperties;
 import com.slicko.payment.dto.PaymentRequests;
 import com.slicko.payment.dto.PaymentResponses;
-import com.slicko.payment.gateway.RazorpayClient;
+import com.slicko.payment.gateway.PaymentGatewayClient;
 import com.slicko.payment.gateway.SignatureVerifier;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
@@ -51,7 +51,7 @@ public class PaymentManagementService {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-    private final RazorpayClient razorpay;
+    private final PaymentGatewayClient razorpay;
     private final SignatureVerifier signatures;
     private final OrderPaymentContextClient orderContext;
     private final PaymentProperties properties;
@@ -60,7 +60,7 @@ public class PaymentManagementService {
     public PaymentManagementService(
         JdbcTemplate jdbc,
         ObjectMapper objectMapper,
-        RazorpayClient razorpay,
+        PaymentGatewayClient razorpay,
         SignatureVerifier signatures,
         OrderPaymentContextClient orderContext,
         PaymentProperties properties,
@@ -148,7 +148,7 @@ public class PaymentManagementService {
             "paymentId", paymentId, "orderId", request.orderId(), "amountPaise", request.amountPaise(),
             "gatewayOrderId", gatewayOrderId, "expiresAt", expires));
         return new PaymentResponses.Created(paymentId, request.orderId(), "RAZORPAY", gatewayOrderId,
-            request.amountPaise(), request.currency(), "CREATED", properties.razorpay().keyId(), expires);
+            request.amountPaise(), request.currency(), "CREATED", keyId(), expires);
     }
 
     public PaymentResponses.Status get(UUID paymentId, UUID authenticatedUser) {
@@ -800,8 +800,7 @@ public class PaymentManagementService {
 
     private PaymentResponses.Created created(PaymentRow row) {
         return new PaymentResponses.Created(row.id(), row.orderId(), "RAZORPAY", row.gatewayOrderId(),
-            row.amount(), row.currency(), row.status(), properties.razorpay().keyId(),
-            row.expiresAt());
+            row.amount(), row.currency(), row.status(), keyId(), row.expiresAt());
     }
 
     private List<RefundRow> refundById(UUID id) {
@@ -882,6 +881,14 @@ public class PaymentManagementService {
         } else if (node.isArray()) {
             node.forEach(this::redactNode);
         }
+    }
+
+    private String keyId() {
+        // In stub mode there is no Razorpay key. Return the fixed stub key id so
+        // the checkout response still has a key value for the browser test.
+        return properties.stubMode()
+            ? com.slicko.payment.gateway.StubPaymentGatewayClient.KEY_ID
+            : properties.razorpay().keyId();
     }
 
     private void validateIdempotencyKey(String key) {

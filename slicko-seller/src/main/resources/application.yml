@@ -71,7 +71,7 @@ logging:
 slicko:
   internal:
     # X-Caller-Service allowlist for /internal/** (service doc s9).
-    allowed-callers: ${SELLER_ALLOWED_CALLERS:auth-service,catalog-service,inventory-service,order-service,shipping-service}
+    allowed-callers: ${SELLER_ALLOWED_CALLERS:slicko-auth,slicko-catalog,slicko-inventory,slicko-order,slicko-shipping}
   services:
     # Best-effort immediate role revocation on suspension; the event remains the reliable path.
     auth-url: ${AUTH_URL:}

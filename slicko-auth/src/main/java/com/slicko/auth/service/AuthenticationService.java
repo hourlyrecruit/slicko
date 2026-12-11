@@ -129,7 +129,7 @@ public class AuthenticationService {
             }
         }
 
-        String access = jwtService.issueAccessToken(user.getId(), roles, perms, 900);
+        String access = jwtService.issueAccessToken(user.getId(), roles, perms, 900, user.getEmail());
         String refresh = tokenService.issueRefreshToken(user.getId(), ip, userAgent);
 
         return new TokenResponse(user.getId(), user.getEmail(), user.getStatus().name(),

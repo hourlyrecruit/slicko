@@ -1,5 +1,6 @@
-
 package com.slicko.inventory.exception;
+
+import java.util.UUID;
 
 public class ReservationNotActiveException extends com.slicko.common.error.InvalidStateTransitionException {
 
@@ -7,14 +8,11 @@ public class ReservationNotActiveException extends com.slicko.common.error.Inval
         super(message);
     }
 
-    public ReservationNotActiveException(Long reservationId) {
-        super("Reservation is not active. Reservation ID: " + reservationId);
+    public ReservationNotActiveException(UUID reservationId) {
+        super("Reservation not found. Reservation ID: " + reservationId);
     }
 
-    public ReservationNotActiveException(
-        Long reservationId,
-        String status) {
-
+    public ReservationNotActiveException(UUID reservationId, String status) {
         super("Reservation ID: " + reservationId
             + " is not active. Current status: " + status);
     }

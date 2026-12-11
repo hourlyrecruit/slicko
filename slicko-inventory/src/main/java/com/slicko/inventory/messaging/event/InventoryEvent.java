@@ -2,6 +2,7 @@
 package com.slicko.inventory.messaging.event;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 public record InventoryEvent(
 
@@ -13,7 +14,7 @@ public record InventoryEvent(
 
     Long orderId,
 
-    Long productId,
+    UUID productId,
 
     Long sellerId,
 

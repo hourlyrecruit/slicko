@@ -14,7 +14,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Component
-public class RazorpayClient {
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+    prefix = "slicko.payment", name = "gateway-mode", havingValue = "razorpay", matchIfMissing = true)
+public class RazorpayClient implements PaymentGatewayClient {
     private final RestClient client;
     private final PaymentProperties.Razorpay properties;
     private final ObjectMapper objectMapper;
@@ -29,6 +31,7 @@ public class RazorpayClient {
         this.objectMapper = objectMapper;
     }
 
+    @Override
     public JsonNode createOrder(
         long amountPaise, String currency, String receipt, String idempotencyKey, Instant expiresAt
     ) {
@@ -40,11 +43,13 @@ public class RazorpayClient {
             .retrieve().body(String.class));
     }
 
+    @Override
     public JsonNode getPayment(String paymentId) {
         return execute(() -> client.get().uri("/v1/payments/{paymentId}", paymentId)
             .headers(this::authorize).retrieve().body(String.class));
     }
 
+    @Override
     public JsonNode refund(String paymentId, long amountPaise, String idempotencyKey, String reason) {
         return execute(() -> client.post().uri("/v1/payments/{paymentId}/refund", paymentId)
             .headers(this::authorize)

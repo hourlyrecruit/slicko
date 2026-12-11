@@ -68,7 +68,7 @@ public class RegistrationService {
         // issue tokens
         List<String> roles = List.of("CUSTOMER");
         List<String> perms = List.of("product:read");
-        String access = jwtService.issueAccessToken(user.getId(), roles, perms, 900);
+        String access = jwtService.issueAccessToken(user.getId(), roles, perms, 900, user.getEmail());
         String refresh = tokenService.issueRefreshToken(user.getId(), ip, userAgent);
 
         outboxService.publishUserRegistered(user.getId(), user.getEmail(), req.firstName(), req.lastName());

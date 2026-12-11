@@ -17,7 +17,17 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  */
 @Configuration
 public class ClientsConfig {
-    private static ClientHttpRequestInterceptor forwarding() {
+    private final String callerService;
+    private final String internalToken;
+
+    public ClientsConfig(
+            @Value("${spring.application.name:shipping-service}") String callerService,
+            @Value("${INTERNAL_SERVICE_TOKEN:}") String internalToken) {
+        this.callerService = callerService;
+        this.internalToken = internalToken == null ? "" : internalToken;
+    }
+
+    private ClientHttpRequestInterceptor forwarding() {
         return (request, body, execution) -> {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes sra) {
                 String auth = sra.getRequest().getHeader("Authorization");
@@ -25,12 +35,15 @@ public class ClientsConfig {
             }
             String cid = MDC.get("correlationId");
             if (cid != null) request.getHeaders().set("X-Correlation-Id", cid);
-            request.getHeaders().set("X-Caller-Service", "slicko-shipping");
+            request.getHeaders().set("X-Caller-Service", callerService);
+            if (!internalToken.isBlank()) {
+                request.getHeaders().set("X-Internal-Service-Token", internalToken);
+            }
             return execution.execute(request, body);
         };
     }
 
-    private static RestClient build(String baseUrl, long timeoutMs) {
+    private RestClient build(String baseUrl, long timeoutMs) {
         SimpleClientHttpRequestFactory f = new SimpleClientHttpRequestFactory();
         f.setConnectTimeout(Duration.ofMillis(timeoutMs));
         f.setReadTimeout(Duration.ofMillis(timeoutMs));
