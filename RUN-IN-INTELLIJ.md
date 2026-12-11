@@ -6,14 +6,17 @@ This guide starts the infrastructure in Docker and the services in IntelliJ IDEA
 
 - JDK 25 and Maven 3.9+ are installed.
 - Docker Desktop is running.
-- The repo has a `.env` file. It sets the database password (`postgres`) and `DB_PORT=5433`, because a local PostgreSQL service already uses `5432`. If the file is missing, copy `.env.example` to `.env`.
+- The repo has a `.env` file. It sets the database password (`postgres`) and `DB_PORT=5433`, because a local PostgreSQL service already uses `5432`. If the file is missing, copy `.env.example` to `.env`, then set `DB_PORT=5433` and `DB_HOST_PORT=5433` in `.env`.
 - Set `INTERNAL_SERVICE_TOKEN` in `.env` to one random value of 32+ characters (for example `openssl rand -hex 32`). Every service reads the same `.env`, so every service gets the same value. If the value is missing or short, service-to-service calls on `/internal/**` fail with 401.
 
-Build once, so `slicko-common` is in the local Maven repository:
+Make Maven use JDK 25, then build once so `slicko-common` is in the local Maven repository:
 
 ```bash
+export JAVA_HOME="C:/Users/jiten/.jdks/temurin-25"
 mvn -B -DskipTests install
 ```
+
+Without this `JAVA_HOME`, Maven uses Java 21 and the build fails with `release version 25 not supported`.
 
 ## 2. Start the infrastructure
 
@@ -29,7 +32,7 @@ docker compose --profile kafka up -d    # + Kafka and kafka-ui on :8095
 ## 3. Open the project
 
 1. **File > Open**, select `D:\Office Projects\slicko\pom.xml`, then **Open as Project**.
-2. Wait for the Maven import. The Maven panel shows 15 modules.
+2. Wait for the Maven import. The Maven panel shows the root project and 14 modules.
 3. **File > Project Structure > Project**: set **SDK** and **Language level** to `25`.
 
 JDK 25 is installed at `C:\Users\jiten\.jdks\temurin-25`. If it is not in the list, add it with **Add SDK > JDK** and select that folder.
@@ -42,11 +45,11 @@ JDK 25 is installed at `C:\Users\jiten\.jdks\temurin-25`. If it is not in the li
 
 Keep **Working directory** empty. IntelliJ then uses the module folder, and the service finds `.env` in the parent folder.
 
-The VM option `-Duser.timezone=Asia/Kolkata -Xmx384m` is required. Without it, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
+The VM options `-Duser.timezone=UTC -Xmx384m` are required. Without `-Duser.timezone=UTC`, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
 
 ## 5. Start the services
 
-Start Eureka first and wait for `Started EurekaServerApplication`. Then add a configuration for each service you need, with `-Duser.timezone=Asia/Kolkata -Xmx384m` as the VM options.
+Start Eureka first and wait for `Started EurekaServerApplication`. Then add a configuration for each service you need, with `-Duser.timezone=UTC -Xmx384m` as the VM options.
 
 | Name | Module | Main class | Port |
 |---|---|---|---|

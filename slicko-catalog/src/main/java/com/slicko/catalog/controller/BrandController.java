@@ -5,6 +5,7 @@ import com.slicko.catalog.dto.response.BrandResponse;
 import com.slicko.catalog.service.BrandService;
 import com.slicko.common.error.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,6 +32,7 @@ public class BrandController {
     }
 
     @PostMapping("/admin/brands")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<BrandResponse> create(@Valid @RequestBody CreateBrandRequest request) {
         return ApiResponse.of(service.create(request));
     }

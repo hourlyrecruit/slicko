@@ -8,6 +8,7 @@ import com.slicko.catalog.service.ProductService;
 import com.slicko.common.error.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
@@ -57,6 +58,7 @@ public class ProductController {
     }
 
     @PostMapping("/seller/products")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ProductResponse> create(@Valid @RequestBody CreateProductRequest r) {
         return ApiResponse.of(s.create(r));
     }

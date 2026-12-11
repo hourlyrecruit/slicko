@@ -5,6 +5,7 @@ import com.slicko.catalog.dto.response.CategoryResponse;
 import com.slicko.catalog.service.CategoryService;
 import com.slicko.common.error.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,6 +32,7 @@ public class CategoryController {
     }
 
     @PostMapping("/admin/categories")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CategoryResponse> create(@Valid @RequestBody CreateCategoryRequest request) {
         return ApiResponse.of(service.create(request));
     }
