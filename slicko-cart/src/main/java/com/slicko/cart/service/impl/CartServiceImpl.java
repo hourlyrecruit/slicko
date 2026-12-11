@@ -170,7 +170,7 @@ public class CartServiceImpl implements CartService {
             );
 
             InventorySnapshot inventory =
-                getInventorySnapshot(request.sku());
+                getInventorySnapshot(product, request.quantity());
 
             CartItem newItem = new CartItem(
                 product.sku(),
@@ -410,7 +410,11 @@ public class CartServiceImpl implements CartService {
             // -----------------------------------------
 
             InventorySnapshot inventory =
-                getInventorySnapshot(item.getSku());
+                getInventorySnapshot(
+                    item.getProductId(),
+                    item.getSellerId(),
+                    item.getQuantity()
+                );
 
             item.setAvailabilityStatus(inventory.status());
 
@@ -426,10 +430,8 @@ public class CartServiceImpl implements CartService {
                         item.getSku() + ": Product is out of stock"
                     );
 
-                } else if (
-                    inventory.availableQuantity() != null &&
-                        inventory.availableQuantity() < item.getQuantity()
-                ) {
+                } else if (inventory.availableQuantity() != null &&
+                        inventory.availableQuantity() < item.getQuantity()) {
 
                     validationStatus =
                         ValidationStatus.OUT_OF_STOCK;
@@ -439,9 +441,8 @@ public class CartServiceImpl implements CartService {
                             ": Requested quantity exceeds available stock"
                     );
 
-                } else if (
-                    inventory.status() == AvailabilityStatus.UNKNOWN
-                ) {
+                } else if (inventory.status() ==
+                    AvailabilityStatus.UNKNOWN) {
 
                     validationStatus =
                         ValidationStatus.UNKNOWN;
@@ -536,12 +537,32 @@ public class CartServiceImpl implements CartService {
     // INVENTORY SERVICE INTEGRATION
     // =================================================
 
-    private InventorySnapshot getInventorySnapshot(String sku) {
+    private InventorySnapshot getInventorySnapshot(
+        CatalogVariantResponse product,
+        Integer quantity
+    ) {
+
+        return getInventorySnapshot(
+            product.productId(),
+            product.sellerId(),
+            quantity
+        );
+    }
+
+    // Returns UNKNOWN when inventory has no stock row for this product and seller.
+    // Checkout still checks stock again. This check only gives a hint.
+    private InventorySnapshot getInventorySnapshot(
+        UUID productId,
+        UUID sellerId,
+        Integer quantity
+    ) {
+
+        int requested = quantity == null ? 1 : quantity;
 
         try {
 
-            ApiResponse<List<InventoryAvailabilityResponse>> response =
-                inventoryClient.getAvailability(sku);
+            ApiResponse<InventoryAvailabilityResponse> response =
+                inventoryClient.getAvailability(productId, sellerId, requested);
 
             if (response == null || response.data() == null) {
 
@@ -551,29 +572,55 @@ public class CartServiceImpl implements CartService {
                 );
             }
 
-            return response.data()
-                .stream()
-                .filter(item -> item != null)
-                .filter(item -> sku.equals(item.sku()))
-                .findFirst()
-                .map(item -> new InventorySnapshot(
-                    item.status() != null
-                        ? item.status()
-                        : AvailabilityStatus.UNKNOWN,
-                    item.availableQuantity()
-                ))
-                .orElse(
-                    new InventorySnapshot(
-                        AvailabilityStatus.UNKNOWN,
-                        null
-                    )
+            InventoryAvailabilityResponse data = response.data();
+
+            AvailabilityStatus status;
+
+            if (!Boolean.TRUE.equals(data.available())) {
+
+                status = AvailabilityStatus.OUT_OF_STOCK;
+
+            } else if (data.availableQuantity() != null
+                && data.availableQuantity() <= 5) {
+
+                status = AvailabilityStatus.LOW_STOCK;
+
+            } else {
+
+                status = AvailabilityStatus.IN_STOCK;
+            }
+
+            return new InventorySnapshot(status, data.availableQuantity());
+
+        } catch (FeignException ex) {
+
+            if (ex.status() == 404) {
+
+                log.warn(
+                    "No inventory row for product {} seller {}. Using UNKNOWN status.",
+                    productId,
+                    sellerId
                 );
 
+            } else {
+
+                log.warn(
+                    "Inventory unavailable for product {} seller {}. Using UNKNOWN status.",
+                    productId,
+                    sellerId
+                );
+            }
+
+            return new InventorySnapshot(
+                AvailabilityStatus.UNKNOWN,
+                null
+            );
         } catch (Exception ex) {
 
             log.warn(
-                "Inventory unavailable for SKU {}. Using UNKNOWN status.",
-                sku
+                "Inventory unavailable for product {} seller {}. Using UNKNOWN status.",
+                productId,
+                sellerId
             );
 
             return new InventorySnapshot(

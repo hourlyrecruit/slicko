@@ -6,7 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.List;
+import java.util.UUID;
 
 @FeignClient(
     name = "slicko-inventory",
@@ -14,9 +14,13 @@ import java.util.List;
 )
 public interface InventoryClient {
 
+    // One stock line. The inventory service answers 404 when no stock row exists
+    // for this product and seller; the caller maps that to UNKNOWN availability.
     @GetMapping("/internal/v1/inventory/availability")
-    ApiResponse<List<InventoryAvailabilityResponse>> getAvailability(
-        @RequestParam("skus") String skus
+    ApiResponse<InventoryAvailabilityResponse> getAvailability(
+        @RequestParam("productId") UUID productId,
+        @RequestParam("sellerId") UUID sellerId,
+        @RequestParam("quantity") Integer quantity
     );
 
 }
