@@ -232,9 +232,9 @@ class CartInventoryAvailabilityTest {
 
     private static CatalogVariantResponse variant() {
         return new CatalogVariantResponse(
-            SKU, PRODUCT_ID, UUID.randomUUID(),
-            "Test Product", "Red", SELLER_ID,
-            10000L, 12000L, "INR", "img",
-            "ACTIVE", true);
+            PRODUCT_ID, UUID.randomUUID(),
+            "Test Product", "Red", SKU, SELLER_ID,
+            10000L, 12000L, "INR", 1200, "GST12", "img",
+            "ACTIVE");
     }
 }

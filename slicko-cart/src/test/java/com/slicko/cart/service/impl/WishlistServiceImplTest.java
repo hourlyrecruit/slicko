@@ -95,18 +95,19 @@ class WishlistServiceImplTest {
         String sku = "SKU001";
 
         CatalogVariantResponse product = new CatalogVariantResponse(
-            sku,
             UUID.randomUUID(),
             UUID.randomUUID(),
             "Test Product",
             "Test Variant",
+            sku,
             UUID.randomUUID(),
             10000L,
             12000L,
             "INR",
+            1200,
+            "GST12",
             "product-image",
-            "ACTIVE",
-            true
+            "ACTIVE"
         );
 
         @SuppressWarnings("unchecked")
@@ -153,18 +154,19 @@ class WishlistServiceImplTest {
         String sku = "SKU002";
 
         CatalogVariantResponse inactiveProduct = new CatalogVariantResponse(
-            sku,
             UUID.randomUUID(),
             UUID.randomUUID(),
             "Inactive Product",
             "Test Variant",
+            sku,
             UUID.randomUUID(),
             10000L,
             12000L,
             "INR",
+            1200,
+            "GST12",
             "product-image",
-            "INACTIVE",
-            true
+            "INACTIVE"
         );
 
         @SuppressWarnings("unchecked")

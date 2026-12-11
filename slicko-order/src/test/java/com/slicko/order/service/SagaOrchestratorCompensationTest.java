@@ -86,6 +86,8 @@ class SagaOrchestratorCompensationTest {
         saga.setStatus(SagaStatus.COMPENSATING);
         saga.setLastError("inventory timed out");
         saga.setAttempts(0);
+        // Recovery only picks up sagas that are not in flight in a live checkout.
+        saga.setUpdatedAt(Instant.now().minusSeconds(600));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<SagaStatus>> statuses =

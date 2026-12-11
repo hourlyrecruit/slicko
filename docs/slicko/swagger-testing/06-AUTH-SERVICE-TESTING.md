@@ -229,7 +229,7 @@ Negative: wrong current password → 401/400 (record actual). Short new password
 { "token": "<verification-token>" }
 ```
 
-- **Preconditions:** Fresh registration; token from mail or `verification_tokens` table.
+- **Preconditions:** Fresh registration; token from the verification mail. `verification_tokens` stores only the SHA-256 hash of the token, so the raw value cannot be read from the table or the logs. Without a configured mail sender this case cannot be completed locally.
 - **Steps:** Send the body, then `GET /api/v1/auth/me`.
 - **Expected status:** 200.
 - **Expected response:** `emailVerified` becomes `true` on `/me`.
@@ -245,8 +245,8 @@ Duplicate: sending the same token again → error (400/409/422; record actual).
 - **Headers:** `Authorization: Bearer <accessToken>`
 - **Preconditions:** Logged in as an unverified user.
 - **Steps:** Authorize, execute.
-- **Expected status:** 200 or 202 (record actual).
-- **Expected response:** success envelope; a new `verification_tokens` row appears (check DB).
+- **Expected status:** 204 No Content (actual).
+- **Expected response:** empty body; a new `verification_tokens` row appears (check DB).
 - **Business outcome:** New verification link issued.
 
 Negative: no token → 401. Already verified user → success or 409 (record actual behavior).

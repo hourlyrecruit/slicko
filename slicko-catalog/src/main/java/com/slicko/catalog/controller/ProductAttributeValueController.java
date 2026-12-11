@@ -1,8 +1,10 @@
 
 package com.slicko.catalog.controller;
 
+import com.slicko.catalog.client.SellerServiceClient;
 import com.slicko.catalog.dto.request.SaveProductAttributeValueRequest;
 import com.slicko.catalog.dto.response.ProductAttributeValueResponse;
+import com.slicko.catalog.exception.BadRequestException;
 import com.slicko.catalog.service.ProductAttributeValueService;
 
 import jakarta.validation.Valid;
@@ -18,11 +20,15 @@ import java.util.UUID;
 @RequestMapping("/api/v1/seller/products/{productId}/attributes")
 public class ProductAttributeValueController {
 
-    private final ProductAttributeValueService service;
+        private final ProductAttributeValueService service;
+    private final SellerServiceClient sellerClient;
 
     public ProductAttributeValueController(
-        ProductAttributeValueService service) {
+        ProductAttributeValueService service,
+        SellerServiceClient sellerClient) {
+
         this.service = service;
+        this.sellerClient = sellerClient;
     }
 
     @PostMapping
@@ -78,20 +84,24 @@ public class ProductAttributeValueController {
 
     private UUID getSellerId(Authentication authentication) {
 
-        // Adapt this to your JWT principal/claims implementation.
-        // Do not accept sellerId from the request body.
-        Object principal = authentication.getPrincipal();
-
-        if (principal instanceof org.springframework.security.oauth2.jwt.Jwt jwt) {
-            String sellerId = jwt.getClaimAsString("seller_id");
-
-            if (sellerId != null) {
-                return UUID.fromString(sellerId);
-            }
+        // The token carries the auth user id, not a seller id. Resolve the
+        // seller through the internal eligibility contract, as the product
+        // and variant controllers do. This path used to throw
+        // IllegalStateException (HTTP 500) for every valid seller token.
+        UUID authUserId;
+        try {
+            authUserId = UUID.fromString(authentication.getName());
+        } catch (Exception exception) {
+            throw new BadRequestException("Authenticated user must be a seller");
         }
 
-        throw new IllegalStateException(
-            "Seller ID is missing from authenticated JWT"
-        );
+        var envelope = sellerClient.checkSellerEligibilityByUser(authUserId);
+        var seller = envelope == null ? null : envelope.data();
+
+        if (seller == null || !seller.eligible() || seller.sellerId() == null) {
+            throw new BadRequestException("Seller is not eligible");
+        }
+
+        return seller.sellerId();
     }
 }

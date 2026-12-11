@@ -61,7 +61,16 @@ public class SagaOrchestrator {
                 List.of(SagaStatus.STARTED, SagaStatus.IN_PROGRESS, SagaStatus.COMPENSATING)
             );
 
+        // Do not touch a saga that a live checkout is still working on. The
+        // recovery run and the request run at the same time; re-executing a
+        // saga in flight reserves the same lines a second time, and the
+        // resulting 409 compensates a healthy order.
+        Instant inFlightCutoff = Instant.now().minusSeconds(120);
         for (SagaState saga : pendingSagas) {
+            if (saga.getUpdatedAt() != null && saga.getUpdatedAt().isAfter(inFlightCutoff)) {
+                log.debug("Skipping recently updated saga {}", saga.getSagaId());
+                continue;
+            }
             try {
                 if (saga.getStatus() == SagaStatus.COMPENSATING
                     || saga.getCurrentStep() == SagaStep.COMPENSATING) {

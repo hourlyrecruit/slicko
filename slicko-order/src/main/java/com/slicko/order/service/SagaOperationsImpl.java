@@ -83,11 +83,42 @@ public class SagaOperationsImpl implements SagaOperations {
             order.setStatus(OrderStatus.INVENTORY_RESERVED);
             order.setUpdatedAt(Instant.now());
             orderRepository.save(order);
+        } catch (org.springframework.web.client.HttpClientErrorException exception) {
+            // The reserve may have committed even though the response was lost.
+            releaseReservationAttempt(order);
+            throw checkoutFailure(exception);
         } catch (RuntimeException exception) {
             // The reserve may have committed even though the response was lost.
             releaseReservationAttempt(order);
             throw exception;
         }
+    }
+
+    /**
+     * Turns an inventory 409 into the error code the checkout contract
+     * promises. Without this the caller saw HTTP 500 INTERNAL_ERROR for an
+     * out-of-stock line.
+     */
+    private RuntimeException checkoutFailure(
+        org.springframework.web.client.HttpClientErrorException exception
+    ) {
+        String body = exception.getResponseBodyAsString();
+        String code = null;
+        String message = null;
+        try {
+            JsonNode error = objectMapper.readTree(body);
+            code = error.path("code").asText(null);
+            message = error.path("message").asText(null);
+        } catch (JsonProcessingException ignored) {
+            // Keep the generic message below.
+        }
+        if (exception.getStatusCode().value() == 409
+            && "INSUFFICIENT_STOCK".equals(code)) {
+            return new com.slicko.order.exception.OrderServiceException(
+                com.slicko.common.error.ErrorCode.INSUFFICIENT_STOCK,
+                message == null || message.isBlank() ? "Insufficient stock" : message);
+        }
+        return exception;
     }
 
     @Override

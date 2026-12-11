@@ -110,19 +110,11 @@ public class CartServiceImpl implements CartService {
         CatalogVariantResponse product =
             getCatalogVariant(request.sku());
 
-        // Validate product status.
-        if (!"ACTIVE".equalsIgnoreCase(product.productStatus())) {
+        // Validate variant status (Catalog sends the variant status).
+        if (!"ACTIVE".equalsIgnoreCase(product.status())) {
 
             throw new BusinessRuleException(
                 "Product is not available for purchase"
-            );
-        }
-
-        // Validate seller eligibility.
-        if (!Boolean.TRUE.equals(product.sellerEligible())) {
-
-            throw new BusinessRuleException(
-                "Seller is not eligible to sell this product"
             );
         }
 
@@ -365,25 +357,14 @@ public class CartServiceImpl implements CartService {
 
                 currentPrice = product.unitPricePaise();
 
-                // Check product status.
-                if (!"ACTIVE".equalsIgnoreCase(product.productStatus())) {
+                // Check variant status.
+                if (!"ACTIVE".equalsIgnoreCase(product.status())) {
 
                     validationStatus =
                         ValidationStatus.PRODUCT_INACTIVE;
 
                     blockingReasons.add(
                         item.getSku() + ": Product is inactive"
-                    );
-                }
-
-                // Check seller eligibility.
-                else if (!Boolean.TRUE.equals(product.sellerEligible())) {
-
-                    validationStatus =
-                        ValidationStatus.SELLER_INELIGIBLE;
-
-                    blockingReasons.add(
-                        item.getSku() + ": Seller is not eligible"
                     );
                 }
 

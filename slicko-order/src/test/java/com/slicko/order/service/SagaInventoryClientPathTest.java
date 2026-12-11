@@ -241,8 +241,12 @@ class SagaInventoryClientPathTest {
         items.get(1).setSku("client-path-insufficient");
         items.get(1).setQuantity(99);
 
+        // The inventory 409 is now mapped to the checkout contract's own
+        // INSUFFICIENT_STOCK error instead of leaking as HTTP 500.
         assertThatThrownBy(() -> operations.reserveInventory(sagaId))
-                .isInstanceOf(HttpClientErrorException.Conflict.class);
+                .isInstanceOf(com.slicko.order.exception.OrderServiceException.class)
+                .hasFieldOrPropertyWithValue("code",
+                        com.slicko.common.error.ErrorCode.INSUFFICIENT_STOCK);
 
         assertThat(inventory.stock("client-path-insufficient")).containsExactly(0, 0, 0);
         assertThat(inventory.activeReservations(orderId)).isZero();

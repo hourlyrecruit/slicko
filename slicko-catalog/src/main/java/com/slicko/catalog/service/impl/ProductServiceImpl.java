@@ -28,11 +28,13 @@ public class ProductServiceImpl implements ProductService {
     private final ProductImageRepository images;
     private final ProductAttributeValueRepository attributeValues;
     private final SellerServiceClient sellerClient;
+    private final ProductModerationHistoryService historyService;
 
     public ProductServiceImpl(ProductRepository p, CategoryRepository c, BrandRepository b,
                              ProductVariantRepository v, ProductImageRepository images,
                              ProductAttributeValueRepository attributeValues,
-                             SellerServiceClient sellerClient) {
+                             SellerServiceClient sellerClient,
+                             ProductModerationHistoryService historyService) {
         products = p;
         categories = c;
         brands = b;
@@ -40,6 +42,7 @@ public class ProductServiceImpl implements ProductService {
         this.images = images;
         this.attributeValues = attributeValues;
         this.sellerClient = sellerClient;
+        this.historyService = historyService;
     }
 
     private UUID currentSellerId() {
@@ -229,14 +232,32 @@ public class ProductServiceImpl implements ProductService {
             throw new BadRequestException("Only DRAFT or REJECTED products can be submitted");
         if (variants.findAllByProductId(p.getId()).isEmpty())
             throw new BadRequestException("At least one variant is required before submission");
+        String fromStatus = p.getStatus().name();
         p.setStatus(ProductStatus.PENDING_APPROVAL);
         p.setSubmittedAt(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
+        recordHistory(p, fromStatus, ProductStatus.PENDING_APPROVAL.name(), "SELLER");
     }
 
     public void deactivate(UUID id) {
         UUID sellerId = currentSellerId();
         Product p = products.findByPublicIdAndSellerId(id, sellerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        String fromStatus = p.getStatus().name();
         p.setStatus(ProductStatus.INACTIVE);
+        recordHistory(p, fromStatus, ProductStatus.INACTIVE.name(), "SELLER");
+    }
+
+    /** Writes the audit row that CATALOG-API-044 reads. */
+    private void recordHistory(Product p, String fromStatus, String toStatus, String actorRole) {
+        java.util.UUID actor = null;
+        try {
+            actor = java.util.UUID.fromString(
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                    .getAuthentication().getName());
+        } catch (Exception ignored) {
+            // system actor
+        }
+        historyService.recordStatusChange(p, fromStatus, toStatus, actor, actorRole,
+                null, null, null);
     }
 }

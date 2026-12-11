@@ -72,17 +72,10 @@ public class WishlistServiceImpl implements WishlistService {
         // Validate product through Catalog service.
         CatalogVariantResponse product = getCatalogVariant(sku);
 
-        if (!"ACTIVE".equalsIgnoreCase(product.productStatus())) {
+        if (!"ACTIVE".equalsIgnoreCase(product.status())) {
 
             throw new BusinessRuleException(
                 "Product is not active"
-            );
-        }
-
-        if (!Boolean.TRUE.equals(product.sellerEligible())) {
-
-            throw new BusinessRuleException(
-                "Seller is not eligible to sell this product"
             );
         }
 

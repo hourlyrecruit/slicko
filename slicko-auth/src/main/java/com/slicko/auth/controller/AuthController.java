@@ -37,16 +37,19 @@ public class AuthController {
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final IdentityQueryService identityQueryService;
+    private final com.slicko.auth.infrastructure.client.SellerEligibilityClient sellerClient;
 
     public AuthController(RegistrationService registrationService, AuthenticationService authenticationService,
                           TokenService tokenService, UserRepository userRepository, JwtService jwtService,
-                          IdentityQueryService identityQueryService) {
+                          IdentityQueryService identityQueryService,
+                          com.slicko.auth.infrastructure.client.SellerEligibilityClient sellerClient) {
         this.registrationService = registrationService;
         this.authenticationService = authenticationService;
         this.tokenService = tokenService;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
         this.identityQueryService = identityQueryService;
+        this.sellerClient = sellerClient;
     }
 
     @Operation(summary = "Register", description = "Public. Creates a CUSTOMER account in PENDING status and returns a token pair.")
@@ -109,8 +112,12 @@ public class AuthController {
         UUID userId = UUID.fromString(auth.getName());
         User user = userRepository.findById(userId).orElseThrow();
         var identity = identityQueryService.getIdentity(userId);
+        // Seller status belongs to the seller service; ask it only for a SELLER.
+        String sellerStatus = identity.roles().contains("SELLER")
+                ? sellerClient.resolveSellerStatus(userId)
+                : null;
         MeResponse res = new MeResponse(user.getId(), user.getEmail(), user.getStatus().name(),
-                user.isEmailVerified(), identity.roles(), identity.permissions(), null);
+                user.isEmailVerified(), identity.roles(), identity.permissions(), sellerStatus);
         return ResponseEntity.ok(ApiResponse.of(res));
     }
 }

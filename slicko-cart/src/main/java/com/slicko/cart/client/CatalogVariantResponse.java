@@ -3,14 +3,14 @@ package com.slicko.cart.client;
 import java.util.UUID;
 
 /**
- * Provisional response mapping for Catalog bulk variant lookup.
- *
- * Confirm productStatus and sellerEligible field names
- * with the Catalog team before live integration.
+ * Mapping for Catalog's internal variant lookup
+ * ({@code GET /internal/v1/products/variants}), whose payload is
+ * {@code VariantLookupResponse}. Field order and names mirror that DTO:
+ * {@code status} is the variant status ("ACTIVE" for a purchasable
+ * variant). Catalog sends no seller-eligibility flag here; checkout
+ * re-checks seller eligibility through its own validation call.
  */
 public record CatalogVariantResponse(
-
-    String sku,
 
     UUID productId,
 
@@ -20,6 +20,8 @@ public record CatalogVariantResponse(
 
     String variantName,
 
+    String sku,
+
     UUID sellerId,
 
     Long unitPricePaise,
@@ -28,11 +30,13 @@ public record CatalogVariantResponse(
 
     String currency,
 
+    Integer taxRateBps,
+
+    String taxCode,
+
     String imageKey,
 
-    String productStatus,
-
-    Boolean sellerEligible
+    String status
 
 ) {
 }

@@ -15,7 +15,7 @@ public record OrderDetailResponse(
     Instant confirmedAt,
     String currency,
     Amounts amounts,
-    Object shippingAddress,
+    java.util.Map<String, Object> shippingAddress,
     List<SellerOrderDetailResponse> sellerOrders
 ) {
     public record Amounts(

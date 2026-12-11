@@ -11,7 +11,7 @@ Prerequisites for all workflows: stack up ([02-ENVIRONMENT-AND-SERVICE-SETUP](02
 ## WF-1 — Customer registration to first login
 
 1. `POST /api/v1/auth/register` (AUTH-API-001) → 201, save `userId`, tokens.
-2. `POST /api/v1/auth/verify/email` (AUTH-API-010) with the token from mail/DB → `emailVerified` true on `/me`.
+2. `POST /api/v1/auth/verify/email` (AUTH-API-010) with the token from the verification mail → `emailVerified` true on `/me`. The token is not readable from the DB (only its hash is stored) or from the logs, so this step needs a working mail sender.
 3. `POST /api/v1/auth/login` (AUTH-API-002) → fresh pair.
 4. `GET /api/v1/users/me` (USER-API-001) → profile exists (or create via USER-API-002).
 5. `POST /api/v1/users/me/addresses` (USER-API-005) with `makeDefault: true` → save `addressId`.

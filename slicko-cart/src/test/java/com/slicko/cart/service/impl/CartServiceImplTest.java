@@ -217,18 +217,19 @@ class CartServiceImplTest {
         String sku = "SKU001";
 
         CatalogVariantResponse product = new CatalogVariantResponse(
-            sku,
             UUID.randomUUID(),
             UUID.randomUUID(),
             "Test Product",
             "Test Variant",
+            sku,
             UUID.randomUUID(),
             10000L,
             12000L,
             "INR",
+            1200,
+            "GST12",
             "product-image",
-            "ACTIVE",
-            true
+            "ACTIVE"
         );
 
         @SuppressWarnings("unchecked")
@@ -277,60 +278,19 @@ class CartServiceImplTest {
         String sku = "SKU002";
 
         CatalogVariantResponse product = new CatalogVariantResponse(
-            sku,
             UUID.randomUUID(),
             UUID.randomUUID(),
             "Inactive Product",
             "Test Variant",
-            UUID.randomUUID(),
-            10000L,
-            12000L,
-            "INR",
-            "product-image",
-            "INACTIVE",
-            true
-        );
-
-        @SuppressWarnings("unchecked")
-        ApiResponse<List<CatalogVariantResponse>> catalogResponse =
-            mock(ApiResponse.class);
-
-        when(productClient.getVariantsBySkus(sku))
-            .thenReturn(catalogResponse);
-
-        when(catalogResponse.data())
-            .thenReturn(List.of(product));
-
-        assertThrows(
-            BusinessRuleException.class,
-            () -> cartService.addItem(
-                customerId,
-                new AddItemRequest(sku, 2)
-            )
-        );
-
-        verifyNoInteractions(cartRepository);
-        verifyNoInteractions(cartItemRepository);
-    }
-
-
-    @Test
-    void addItemShouldRejectIneligibleSeller() {
-        String sku = "SKU003";
-
-        CatalogVariantResponse product = new CatalogVariantResponse(
             sku,
             UUID.randomUUID(),
-            UUID.randomUUID(),
-            "Test Product",
-            "Test Variant",
-            UUID.randomUUID(),
             10000L,
             12000L,
             "INR",
+            1200,
+            "GST12",
             "product-image",
-            "ACTIVE",
-            false
+            "INACTIVE"
         );
 
         @SuppressWarnings("unchecked")
@@ -354,5 +314,7 @@ class CartServiceImplTest {
         verifyNoInteractions(cartRepository);
         verifyNoInteractions(cartItemRepository);
     }
+
+
 
 }

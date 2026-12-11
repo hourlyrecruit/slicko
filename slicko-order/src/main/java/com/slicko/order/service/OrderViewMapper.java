@@ -1,7 +1,6 @@
 package com.slicko.order.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.slicko.order.dto.response.OrderDetailResponse;
 import com.slicko.order.entity.Order;
@@ -19,9 +18,14 @@ public class OrderViewMapper {
     private final ObjectMapper objectMapper;
 
     public OrderDetailResponse toDetail(Order order) {
-        JsonNode address;
+        // Read the stored snapshot into a plain Map. A JsonNode field here is
+        // written out as node internals (array/bigDecimal/...) because the
+        // HTTP converter cannot serialize the Jackson type.
+        java.util.Map<String, Object> address;
         try {
-            address = objectMapper.readTree(order.getShippingAddressSnapshot());
+            address = objectMapper.readValue(
+                order.getShippingAddressSnapshot(),
+                new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, Object>>() {});
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Stored order address snapshot is invalid", exception);
         }

@@ -5,6 +5,7 @@ import com.slicko.catalog.entity.Product;
 import com.slicko.catalog.enums.ProductStatus;
 import com.slicko.catalog.mapper.ProductMapper;
 import com.slicko.catalog.repository.ProductRepository;
+import com.slicko.catalog.service.ProductModerationHistoryService;
 import com.slicko.catalog.service.ProductModerationService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,9 +20,12 @@ import java.util.UUID;
 public class ProductModerationServiceImpl implements ProductModerationService {
 
     private final ProductRepository productRepository;
+    private final ProductModerationHistoryService historyService;
 
-    public ProductModerationServiceImpl(ProductRepository productRepository) {
+    public ProductModerationServiceImpl(ProductRepository productRepository,
+                                        ProductModerationHistoryService historyService) {
         this.productRepository = productRepository;
+        this.historyService = historyService;
     }
 
     @Override
@@ -37,7 +41,10 @@ public class ProductModerationServiceImpl implements ProductModerationService {
                 .orElseThrow(() -> new com.slicko.catalog.exception.ResourceNotFoundException("Product not found"));
         if (p.getStatus() != ProductStatus.PENDING_APPROVAL)
             throw new com.slicko.catalog.exception.BadRequestException("Product is not pending approval");
+        String fromStatus = p.getStatus().name();
         p.setStatus(ProductStatus.ACTIVE);
+        historyService.recordStatusChange(p, fromStatus, ProductStatus.ACTIVE.name(),
+                actorAuthUserId(), "ADMIN", null, note, null);
         java.time.OffsetDateTime now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
         p.setApprovedAt(now);
         p.setPublishedAt(now);
@@ -57,7 +64,10 @@ public class ProductModerationServiceImpl implements ProductModerationService {
                 .orElseThrow(() -> new com.slicko.catalog.exception.ResourceNotFoundException("Product not found"));
         if (p.getStatus() != ProductStatus.PENDING_APPROVAL)
             throw new com.slicko.catalog.exception.BadRequestException("Product is not pending approval");
+        String fromStatus = p.getStatus().name();
         p.setStatus(ProductStatus.REJECTED);
+        historyService.recordStatusChange(p, fromStatus, ProductStatus.REJECTED.name(),
+                actorAuthUserId(), "ADMIN", reasonCode, reason, null);
         try {
             p.setRejectionReasonCode(com.slicko.catalog.enums.ModerationReasonCode.valueOf(reasonCode));
         } catch (Exception ignored) {
@@ -71,8 +81,22 @@ public class ProductModerationServiceImpl implements ProductModerationService {
     public ProductResponse deactivate(UUID productId, String reason) {
         Product p = productRepository.findByPublicId(productId)
                 .orElseThrow(() -> new com.slicko.catalog.exception.ResourceNotFoundException("Product not found"));
+        String fromStatus = p.getStatus().name();
         p.setStatus(ProductStatus.INACTIVE);
+        historyService.recordStatusChange(p, fromStatus, ProductStatus.INACTIVE.name(),
+                actorAuthUserId(), "ADMIN", null, reason, null);
         productRepository.save(p);
         return ProductMapper.toResponse(p);
+    }
+
+    /** Actor user id from the security context; null when it is not a UUID. */
+    private java.util.UUID actorAuthUserId() {
+        try {
+            return java.util.UUID.fromString(
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                    .getAuthentication().getName());
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 }

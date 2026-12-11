@@ -237,8 +237,8 @@ Authorization: another seller's token → 403/404. CUSTOMER → 403.
 - **Headers:** `Authorization: Bearer <seller-token>`, `Content-Type: application/json`
 - **Request body:** empty or `{}` per schema.
 - **Preconditions:** Product DRAFT with at least one variant (CATALOG-API-019). Submitting without a variant may be rejected — record actual.
-- **Expected status:** 200; status becomes `PENDING_APPROVAL`.
-- **Database verification:** `products.status` = PENDING_APPROVAL; moderation history row added.
+- **Expected status:** 200 with `data: null` (the endpoint returns no body). Confirm the new status with CATALOG-API-015/016 or the seller GET.
+- **Database verification:** `products.status` = PENDING_APPROVAL; moderation history row added (read it with CATALOG-API-044).
 - **Business outcome:** Product enters admin queue (CATALOG-API-025).
 
 Negative: submitting an ACTIVE product again → 409 (record actual).
