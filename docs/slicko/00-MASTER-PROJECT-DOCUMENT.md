@@ -492,5 +492,5 @@ Nothing in this list is modelled in the MVP schema or contracts.
 
 ---
 
-**Package status:** documentation complete for the MVP scope. No application source code exists or was modified. The UI design reference was unavailable; frontend layout is `UI Design Pending`. Business policies remain configuration until decided.
+**Package status:** documentation complete for the MVP scope. The source code for all eleven business services, the gateway and Eureka is in this repository, with Docker Compose for the local stack. The UI design reference was unavailable; frontend layout is `UI Design Pending`. Business policies remain configuration until decided.
 

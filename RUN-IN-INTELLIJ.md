@@ -16,6 +16,8 @@ export JAVA_HOME="C:/Users/jiten/.jdks/temurin-25"
 mvn -B -DskipTests install
 ```
 
+In PowerShell, set it with `$env:JAVA_HOME="C:\Users\jiten\.jdks\temurin-25"` before you run Maven.
+
 Without this `JAVA_HOME`, Maven uses Java 21 and the build fails with `release version 25 not supported`.
 
 ## 2. Start the infrastructure
@@ -45,7 +47,7 @@ JDK 25 is installed at `C:\Users\jiten\.jdks\temurin-25`. If it is not in the li
 
 Keep **Working directory** empty. IntelliJ then uses the module folder, and the service finds `.env` in the parent folder.
 
-The VM options `-Duser.timezone=UTC -Xmx384m` are required. Without `-Duser.timezone=UTC`, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
+Set the VM options `-Duser.timezone=UTC -Xmx384m` on every service that uses PostgreSQL. Without `-Duser.timezone=UTC`, PostgreSQL fails with `invalid value for parameter "TimeZone": "Asia/Calcutta"`.
 
 ## 5. Start the services
 

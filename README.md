@@ -3,8 +3,10 @@
 Eleven Spring Boot microservices behind a single API Gateway, an Angular front end, Kafka for asynchronous
 communication, and one PostgreSQL database per service.
 
-Three business services are implemented: **auth**, **user** and **seller**. The other eight are skeletons:
-build, configuration, schema and security only. The behaviour to build is specified in [`docs/slicko/`](docs/slicko/README.md).
+All eleven business services are implemented, from **auth** to **notification**. Each service has its own
+Flyway schema, REST API and tests. Payment can run against Razorpay sandbox keys or a local stub mode.
+The gateway, Eureka and the local Docker stack are also in place. See [`docs/slicko/`](docs/slicko/README.md)
+for the specifications.
 
 ---
 
@@ -79,6 +81,7 @@ slicko/
 ├── init/                     # PostgreSQL bootstrap: one database per service
 ├── monitoring/               # optional Prometheus / Grafana / Jaeger profile
 │
+├── slicko-eureka/            # service registry (infrastructure, port 8761)
 ├── slicko-gateway/           # API Gateway (infrastructure, port 8080)
 ├── slicko-auth/              # 8081
 ├── slicko-user/              # 8082
@@ -98,6 +101,10 @@ slicko/
 ├── pom.xml                   # Maven aggregator
 ├── docker-compose.yml
 ├── .env.example
+├── .editorconfig             # editor settings
+├── .dockerignore
+├── .gitignore
+├── RUN-IN-INTELLIJ.md        # step-by-step IntelliJ setup
 └── README.md
 ```
 
@@ -122,6 +129,16 @@ src/test/java/com/slicko/<service>/
 | Node.js | 20+ (front end only) | `node -v` |
 
 `JAVA_HOME` must point at a JDK 25 installation. The build targets Java 25, and the Docker images use `eclipse-temurin:25`.
+
+Check it before you build. If `mvn -v` shows an older JDK, point `JAVA_HOME` at JDK 25:
+
+```bash
+export JAVA_HOME="C:/Users/jiten/.jdks/temurin-25"   # Bash (Git Bash)
+```
+
+In PowerShell, run `$env:JAVA_HOME="C:\Users\jiten\.jdks\temurin-25"` instead. Adjust the path to your JDK 25 folder.
+
+Without this, the build fails with `release version 25 not supported`.
 
 ## 6. Build
 
@@ -151,6 +168,7 @@ Each service is independently buildable; nothing depends on another service's co
 
 ```bash
 cp .env.example .env          # then edit the values you need
+# if a local PostgreSQL already owns 5432, set DB_PORT=5433 and DB_HOST_PORT=5433 in .env
 docker compose up -d          # PostgreSQL (11 databases) + Redis
 docker compose --profile kafka up -d   # + Kafka, topics, kafka-ui on :8095
 ```
@@ -166,7 +184,7 @@ java -jar slicko-auth/target/slicko-auth-0.1.0-SNAPSHOT.jar
 ### Local settings
 
 Every service reads the repo `.env` on start. The import is optional, so Docker is not affected.
-Keep `DB_PORT` equal to `DB_HOST_PORT`. If a local PostgreSQL already owns `5432`, set both to `5433`.
+Keep `DB_PORT` equal to `DB_HOST_PORT`. `.env.example` uses `5432`. If a local PostgreSQL already owns `5432`, set both to `5433` before you start Docker.
 
 `java -jar` must run in UTC, because PostgreSQL 17 rejects the zone name `Asia/Calcutta`:
 `JAVA_TOOL_OPTIONS="-Duser.timezone=UTC" java -jar ...`. `mvn spring-boot:run` sets this itself.
@@ -236,7 +254,7 @@ fail with 401. In Docker, `.env` supplies one value and `docker-compose.yml` pas
 ## 12. Local development workflow
 
 1. `docker compose up -d` and `docker compose --profile kafka up -d`.
-2. Build once: `mvn clean install -DskipTests` (so `slicko-common` is in the local repository).
+2. Build once with JDK 25: `mvn clean install -DskipTests` (so `slicko-common` is in the local repository). See [Build](#6-build) if `mvn -v` shows an older JDK.
 3. Run the service you are working on from the IDE; it connects to the Docker infrastructure.
 4. Run tests with `mvn -pl <module> -am test`.
 5. Before pushing: `mvn clean verify`.
@@ -267,6 +285,10 @@ fail with 401. In Docker, `.env` supplies one value and `docker-compose.yml` pas
 
 ## 15. Status
 
-Implemented: `slicko-auth`, `slicko-user` and `slicko-seller`, plus the gateway, Eureka and the local stack.
-Skeleton only: catalog, inventory, cart, order, payment, commission, shipping and notification.
+Implemented: all eleven business services (`slicko-auth`, `slicko-user`, `slicko-seller`, `slicko-catalog`,
+`slicko-inventory`, `slicko-cart`, `slicko-order`, `slicko-payment`, `slicko-commission`, `slicko-shipping`,
+`slicko-notification`), plus the gateway, Eureka and the local Docker stack. Each service has its own Flyway
+schema, REST API and tests.
+
+Payment runs against Razorpay sandbox keys, or in local stub mode with `PAYMENT_GATEWAY_MODE=stub`.
 Angular portals and deployment are not part of this stage.
