@@ -23,7 +23,7 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 @EnableWebFluxSecurity
 public class GatewaySecurityConfig {
 
-    @Value("${PORTAL_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202}")
+    @Value("${PORTAL_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202, http://localhost:5173}")
     private String portalOrigins;
 
     @Bean
