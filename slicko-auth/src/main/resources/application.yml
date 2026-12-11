@@ -52,6 +52,10 @@ spring:
           auth: ${MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${MAIL_STARTTLS:true}
+seller:
+  service:
+    url: ${SELLER_SERVICE_URL:http://localhost:8083}
+
 resilience4j:
   circuitbreaker:
     configs:

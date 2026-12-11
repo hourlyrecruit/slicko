@@ -16,6 +16,7 @@
 
 x-service-env: &svc-env
   DB_HOST: postgres
+  DB_PORT: 5432
   DB_USER: ${DB_USER:-postgres}
   DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
   KAFKA_BOOTSTRAP: kafka:29092
@@ -145,7 +146,9 @@ services:
     build: { context: ., dockerfile: slicko-auth/Dockerfile }
     profiles: [core]
     ports: ["8081:8081"]
-    environment: *svc-env
+    environment:
+      <<: *svc-env
+      SELLER_SERVICE_URL: http://seller-service:8083
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -169,9 +172,7 @@ services:
     build: { context: ., dockerfile: slicko-catalog/Dockerfile }
     profiles: [core]
     ports: ["8084:8084"]
-    environment:
-      <<: *svc-env
-      INVENTORY_URL: http://inventory-service:8085
+    environment: *svc-env
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -189,8 +190,8 @@ services:
     ports: ["8086:8086"]
     environment:
       <<: *svc-env
-      CATALOG_URL: http://catalog-service:8084
-      INVENTORY_URL: http://inventory-service:8085
+      CATALOG_SERVICE_URL: http://catalog-service:8084
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -200,8 +201,12 @@ services:
     ports: ["8087:8087"]
     environment:
       <<: *svc-env
-      CATALOG_URL: http://catalog-service:8084
-      PAYMENT_URL: http://payment-service:8088
+      AUTH_SERVICE_URL: http://auth-service:8081
+      CATALOG_SERVICE_URL: http://catalog-service:8084
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      PAYMENT_SERVICE_URL: http://payment-service:8088
+      SELLER_SERVICE_URL: http://seller-service:8083
+      USER_SERVICE_URL: http://user-service:8082
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -225,7 +230,9 @@ services:
     build: { context: ., dockerfile: slicko-commission/Dockerfile }
     profiles: [core]
     ports: ["8089:8089"]
-    environment: *svc-env
+    environment:
+      <<: *svc-env
+      SELLER_SERVICE_URL: http://seller-service:8083
     depends_on: *svc-deps
     networks: [slicko]
 
@@ -233,7 +240,10 @@ services:
     build: { context: ., dockerfile: slicko-shipping/Dockerfile }
     profiles: [core]
     ports: ["8090:8090"]
-    environment: *svc-env
+    environment:
+      <<: *svc-env
+      ORDER_SERVICE_URL: http://order-service:8087
+      SELLER_SERVICE_URL: http://seller-service:8083
     depends_on: *svc-deps
     networks: [slicko]
 

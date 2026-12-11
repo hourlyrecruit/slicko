@@ -38,11 +38,10 @@ public class SellerLifecycleListener {
                 return; // already processed
             }
             JsonNode payload = root.get("payload");
-            String userIdStr = payload != null ? text(payload, "userId") : null;
-            if (userIdStr == null) userIdStr = text(root, "aggregateId");
+            String userIdStr = payload != null ? text(payload, "authUserId") : null;
             UUID userId = userIdStr != null ? UUID.fromString(userIdStr) : null;
             if (userId == null) {
-                log.warn("No userId in seller event");
+                log.warn("No authUserId in seller event");
                 return;
             }
             if (EventTypes.SELLER_APPROVED.equals(eventType) || "SELLER_REINSTATED".equals(eventType)) {

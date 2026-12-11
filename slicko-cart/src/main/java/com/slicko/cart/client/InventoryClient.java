@@ -10,7 +10,7 @@ import java.util.UUID;
 
 @FeignClient(
     name = "slicko-inventory",
-    url = "${slicko.services.inventory-url:http://localhost:8085}"
+    url = "${INVENTORY_SERVICE_URL:http://localhost:8085}"
 )
 public interface InventoryClient {
 

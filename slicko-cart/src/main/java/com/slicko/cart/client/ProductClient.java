@@ -11,7 +11,7 @@ import java.util.List;
 
 @FeignClient(
     name = "slicko-catalog",
-    url = "${slicko.services.catalog-url:http://localhost:8084}"
+    url = "${CATALOG_SERVICE_URL:http://localhost:8084}"
 )
 public interface ProductClient {
 

@@ -5,7 +5,6 @@ import com.slicko.common.error.ConflictException;
 import com.slicko.common.error.InvalidStateTransitionException;
 import com.slicko.common.error.SlickoException;
 import com.slicko.common.error.ErrorCode;
-import com.slicko.seller.client.AuthRoleClient;
 import com.slicko.seller.dto.request.DecisionRequest;
 import com.slicko.seller.dto.request.DeactivateRequest;
 import com.slicko.seller.dto.request.RejectRequest;
@@ -35,22 +34,19 @@ public class SellerDecisionService {
     private final DocumentService documentService;
     private final StatusHistoryRecorder historyRecorder;
     private final SellerEventPublisher eventPublisher;
-    private final AuthRoleClient authRoleClient;
 
     public SellerDecisionService(SellerRepository sellerRepository,
                                  SellerApplicationRepository applicationRepository,
                                  SellerLookup sellerLookup,
                                  DocumentService documentService,
                                  StatusHistoryRecorder historyRecorder,
-                                 SellerEventPublisher eventPublisher,
-                                 AuthRoleClient authRoleClient) {
+                                 SellerEventPublisher eventPublisher) {
         this.sellerRepository = sellerRepository;
         this.applicationRepository = applicationRepository;
         this.sellerLookup = sellerLookup;
         this.documentService = documentService;
         this.historyRecorder = historyRecorder;
         this.eventPublisher = eventPublisher;
-        this.authRoleClient = authRoleClient;
     }
 
     @Transactional
@@ -148,7 +144,6 @@ public class SellerDecisionService {
                 trimToNull(request.reasonCode()), request.reason(), actor);
         eventPublisher.suspended(seller, trimToNull(request.reasonCode()), request.reason(),
                 Boolean.TRUE.equals(request.blockFulfilment()));
-        authRoleClient.revokeSellerRole(seller.getAuthUserId());
         return changeResponse(seller);
     }
 
@@ -186,7 +181,6 @@ public class SellerDecisionService {
 
         historyRecorder.record(seller, previous, SellerStatus.DEACTIVATED, null, request.reason(), actor);
         eventPublisher.deactivated(seller, request.reason());
-        authRoleClient.revokeSellerRole(seller.getAuthUserId());
         return changeResponse(seller);
     }
 
